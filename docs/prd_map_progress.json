@@ -1,0 +1,112 @@
+{
+  "project": "A Ponte: Central de Salas (MCP + A2A)",
+  "version": "1.0",
+  "lang": "pt-BR",
+  "prdPath": "docs/PRD.md",
+  "updatedAt": "2026-12-28T21:47:49Z",
+  "features": [
+    {
+      "id": "F01",
+      "name": "Fundação do Projeto e Carga de Dados do Domínio",
+      "status": "todo",
+      "wave": 1,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F02",
+      "name": "Transporte Streamable HTTP Stateless e Contrato MCP Base",
+      "status": "todo",
+      "wave": 2,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F03",
+      "name": "Ferramentas de Consulta e Resource da Política de Uso",
+      "status": "todo",
+      "wave": 3,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F04",
+      "name": "Ferramenta de Reserva de Sala no Caminho Livre",
+      "status": "todo",
+      "wave": 4,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F05",
+      "name": "Ciclo MRTR Stateless e Proteção Criptográfica de `requestState`",
+      "status": "todo",
+      "wave": 5,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F06",
+      "name": "Agente como Host MCP e Propagação de `traceparent`",
+      "status": "todo",
+      "wave": 6,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F07",
+      "name": "Agente como Servidor A2A v1.0 e Máquina de Estados de Tasks",
+      "status": "todo",
+      "wave": 7,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F08",
+      "name": "A Ponte: Costura MRTR com `TASK_STATE_INPUT_REQUIRED`",
+      "status": "todo",
+      "wave": 8,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    },
+    {
+      "id": "F09",
+      "name": "Conformidade End-to-End e Documentação de Entrega",
+      "status": "todo",
+      "wave": 9,
+      "priority": 1,
+      "specPath": "",
+      "updatedAt": "2026-12-28T21:47:49Z",
+      "note": ""
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D01",
+      "title": "Stack de implementação",
+      "decision": "Python 3.10+ (gerenciado via uv com versões travadas em pyproject.toml) utilizando o SDK oficial mcp v2 (revisão 2026-07-28) para servidor-mcp/ e agente/, sem dependências de LLM"
+    },
+    {
+      "id": "D02",
+      "title": "Proteção e TTL do requestState",
+      "decision": "Token requestState selado via utilitário nativo do SDK mcp v2 (HMAC/AEAD) com chave vinda exclusivamente de REQUEST_STATE_SECRET (>= 32 bytes) e TTL padrão de 15 minutos (dentro da faixa obrigatória de 5 a 30 minutos)"
+    }
+  ],
+  "notes": ""
+}
