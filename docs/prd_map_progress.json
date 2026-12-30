@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T02:24:28Z",
+  "updatedAt": "2026-12-30T02:53:28Z",
   "features": [
     {
       "id": "F01",
@@ -41,8 +41,8 @@
       "status": "todo",
       "wave": 4,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F04-reserva-caminho-livre/",
+      "updatedAt": "2026-12-30T02:53:28Z",
       "note": ""
     },
     {
