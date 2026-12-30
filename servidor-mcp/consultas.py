@@ -120,7 +120,7 @@ def buscar_conflitos(
     ]
 
 
-def _sucesso(saida: BaseModel) -> types.CallToolResult:
+def resposta_sucesso(saida: BaseModel) -> types.CallToolResult:
     return types.CallToolResult(
         content=[types.TextContent(text=saida.model_dump_json())],
         structured_content=saida.model_dump(mode="json"),
@@ -128,7 +128,7 @@ def _sucesso(saida: BaseModel) -> types.CallToolResult:
     )
 
 
-def _falha(texto: str) -> types.CallToolResult:
+def resposta_falha(texto: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(text=texto)], is_error=True)
 
 
@@ -136,29 +136,23 @@ def registrar_consultas(registro: Registro, dados: Dados) -> None:
     async def listar_salas(
         ctx: ServerRequestContext, params: types.CallToolRequestParams
     ) -> types.CallToolResult:
-        return _sucesso(ListaDeSalas.model_validate({"salas": dados.salas}))
+        return resposta_sucesso(ListaDeSalas.model_validate({"salas": dados.salas}))
 
     async def consultar_intervalo(
         ctx: ServerRequestContext, params: types.CallToolRequestParams
     ) -> types.CallToolResult:
-        modelo = (
-            ReservarSala if params.name == "reservar_sala" else ConsultarDisponibilidade
-        )
         try:
-            pedido = modelo.model_validate(params.arguments)
+            pedido = ConsultarDisponibilidade.model_validate(params.arguments)
             inicio, fim = validar_intervalo(
                 dados, pedido.sala, pedido.inicio, pedido.fim
             )
         except ValueError as erro:
             raise MCPError(types.INVALID_PARAMS, "Argumentos inválidos.") from erro
         except ErroPolitica as erro:
-            return _falha(str(erro))
-
-        if isinstance(pedido, ReservarSala):
-            return _falha("Reserva ainda indisponivel")
+            return resposta_falha(str(erro))
 
         conflitos = buscar_conflitos(dados, pedido.sala, inicio, fim)
-        return _sucesso(
+        return resposta_sucesso(
             Disponibilidade(
                 sala=pedido.sala,
                 livre=not conflitos,
@@ -196,15 +190,6 @@ def registrar_consultas(registro: Registro, dados: Dados) -> None:
             description="Diz se uma sala esta livre no intervalo, e quais reservas conflitam.",
             input_schema=ConsultarDisponibilidade.model_json_schema(),
             output_schema=Disponibilidade.model_json_schema(),
-        ),
-        consultar_intervalo,
-    )
-    registro.registrar_tool(
-        types.Tool(
-            name="reservar_sala",
-            description="Reserva uma sala. Se o intervalo estiver ocupado, pergunta qual alternativa usar.",
-            input_schema=ReservarSala.model_json_schema(),
-            output_schema=ReservaOut.model_json_schema(),
         ),
         consultar_intervalo,
     )

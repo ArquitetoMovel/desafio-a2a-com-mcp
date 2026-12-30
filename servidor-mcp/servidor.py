@@ -60,10 +60,12 @@ def main() -> int:
                 registrar("pronto", porta=config.porta, endpoint=config.endpoint)
 
     from consultas import registrar_consultas
+    from reservas import registrar_reservas
     from transporte import Registro, criar_app
 
     registro = Registro()
     registrar_consultas(registro, dados)
+    registrar_reservas(registro, dados)
     app = criar_app(config, registro, registrar)
     # O SDK pode emitir diagnósticos com parâmetros de entrada. Usar só os eventos JSON.
     logging.getLogger("mcp").setLevel(logging.CRITICAL)

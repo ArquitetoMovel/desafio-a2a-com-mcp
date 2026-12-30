@@ -103,11 +103,13 @@ class Consultas(Contrato):
     def setUp(self):
         from consultas import registrar_consultas
         from dominio import carregar_dados
+        from reservas import registrar_reservas
         from transporte import Registro
 
         self.dados = carregar_dados(DADOS)
         registro = Registro()
         registrar_consultas(registro, self.dados)
+        registrar_reservas(registro, self.dados)
         self.abrir(registro)
 
     def tearDown(self):
@@ -124,7 +126,7 @@ class Consultas(Contrato):
     def test_descoberta(self):
         exemplo = json.loads(EXEMPLO.read_bytes())["response"]["body"]["result"]
         tools = self.ferramentas()
-        self.assertCountEqual(tools, [t["name"] for t in exemplo["tools"]])
+        self.assertEqual(list(tools), [t["name"] for t in exemplo["tools"]])
         for tool in exemplo["tools"]:
             for campo in ("inputSchema", "outputSchema"):
                 with self.subTest(nome=tool["name"], campo=campo):
@@ -230,17 +232,16 @@ class Consultas(Contrato):
                 with self.subTest(nome=nome, args=args):
                     self.conferir_erro(nome, args, erro)
 
-    def test_reserva_indisponivel(self):
+    def test_conflito_indisponivel(self):
         schema = self.ferramentas()[CONSULTAR]["outputSchema"]
-        for sala, conflitos in [(AQUARIO, []), (GARAGEM, [self.dados.reservas[0]])]:
-            args = argumentos(sala, local("14:00"), local("15:00"))
-            self.conferir_erro(
-                RESERVAR, {**args, "responsavel": "Doc"}, "Reserva ainda indisponivel"
-            )
-            resultado = self.sucesso(
-                *pedido("tools/call", name=CONSULTAR, arguments=args)
-            )
-            self.conferir_saida(resultado, schema, disponibilidade(sala, *conflitos))
+        args = argumentos(GARAGEM, local("14:00"), local("15:00"))
+        self.conferir_erro(
+            RESERVAR, {**args, "responsavel": "Doc"}, "Reserva ainda indisponivel"
+        )
+        resultado = self.sucesso(*pedido("tools/call", name=CONSULTAR, arguments=args))
+        self.conferir_saida(
+            resultado, schema, disponibilidade(GARAGEM, self.dados.reservas[0])
+        )
 
 
 class Processo(Contrato):
