@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T02:12:53Z",
+  "updatedAt": "2026-12-30T02:24:28Z",
   "features": [
     {
       "id": "F01",
@@ -28,11 +28,11 @@
     {
       "id": "F03",
       "name": "Ferramentas de Consulta e Resource da Política de Uso",
-      "status": "todo",
+      "status": "done",
       "wave": 3,
       "priority": 1,
       "specPath": "docs/F03-consultas-e-politica/",
-      "updatedAt": "2026-12-30T02:12:53Z",
+      "updatedAt": "2026-12-30T02:24:28Z",
       "note": ""
     },
     {
