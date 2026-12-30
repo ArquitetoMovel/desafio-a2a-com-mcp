@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T12:32:06Z",
+  "updatedAt": "2026-12-30T12:39:00Z",
   "features": [
     {
       "id": "F01",
@@ -58,12 +58,12 @@
     {
       "id": "F06",
       "name": "Agente como Host MCP e Propagação de `traceparent`",
-      "status": "todo",
+      "status": "done",
       "wave": 6,
       "priority": 1,
       "specPath": "docs/F06-host-mcp/",
-      "updatedAt": "2026-12-30T12:32:06Z",
-      "note": ""
+      "updatedAt": "2026-12-30T12:39:00Z",
+      "note": "TC01–12 aprovados no host. Repetir AC02 e AC05 via HTTP A2A em F08 (TC14)."
     },
     {
       "id": "F07",
@@ -121,6 +121,11 @@
       "id": "D05",
       "title": "MRTR e proteção de requestState",
       "decision": "RequestStateBoundary do SDK mcp==2.0.0 anexado em Server.middleware com RequestStateSecurity(keys=[config.chave], ttl=900.0, audience='central-de-salas'), AES-256-GCM + HKDF-SHA256 e validação fail-closed antes de on_call_tool."
+    },
+    {
+      "id": "D06",
+      "title": "Host MCP do agente",
+      "decision": "HostMCP usa mcp.types e POST JSON via httpx2. Cada envio tem prazo total de 20 s. A pausa privada preserva a política lida, os argumentos, a chave, o token opaco, as alternativas e o traceparent para retomada explícita."
     }
   ],
   "notes": ""
