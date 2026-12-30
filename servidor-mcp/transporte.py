@@ -7,6 +7,7 @@ from typing import NoReturn, Protocol
 
 from mcp import MCPError, types
 from mcp.server import Server, ServerRequestContext
+from mcp.server.request_state import RequestStateBoundary, RequestStateSecurity
 from mcp.server.streamable_http_manager import DEFAULT_MAX_REQUEST_BODY_SIZE
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.inbound import (
@@ -29,9 +30,24 @@ Ler = Callable[
 ]
 
 
+AUDIENCE = "central-de-salas"
+TTL_REQUEST_STATE = 900.0
+
+
+def criar_seguranca(chave: bytes) -> RequestStateSecurity:
+    return RequestStateSecurity(
+        keys=[chave],
+        ttl=TTL_REQUEST_STATE,
+        audience=AUDIENCE,
+    )
+
+
 class Configuracao(Protocol):
     @property
     def endpoint(self) -> str: ...
+
+    @property
+    def chave(self) -> bytes: ...
 
 
 class Registro:
@@ -154,7 +170,10 @@ def _validar(
 
 
 def criar_app(
-    config: Configuracao, registro: Registro, registrar: Callable[..., None]
+    config: Configuracao,
+    registro: Registro,
+    registrar: Callable[..., None],
+    seguranca: RequestStateSecurity | None = None,
 ) -> ASGIApp:
     servidor = Server(
         "central-de-salas",
@@ -163,6 +182,12 @@ def criar_app(
         on_call_tool=registro.on_call_tool,
         on_list_resources=registro.on_list_resources,
         on_read_resource=registro.on_read_resource,
+    )
+    servidor.middleware.append(
+        RequestStateBoundary(
+            seguranca if seguranca is not None else criar_seguranca(config.chave),
+            default_audience=AUDIENCE,
+        )
     )
     sdk = servidor.streamable_http_app(
         streamable_http_path=config.endpoint,

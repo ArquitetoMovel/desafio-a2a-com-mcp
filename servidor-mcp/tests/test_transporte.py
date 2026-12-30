@@ -44,8 +44,8 @@ def porta_livre():
 
 
 @contextmanager
-def servidor_http(teste, porta=None):
-    chave = secrets.token_hex(32)
+def servidor_http(teste, porta=None, chave: str | None = None):
+    chave = secrets.token_hex(32) if chave is None else chave
     ambiente = {"REQUEST_STATE_SECRET": chave}
     if porta is not None:
         ambiente["MCP_PORT"] = str(porta)

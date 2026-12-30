@@ -443,8 +443,7 @@ class Processo(Contrato):
                 disponibilidade(AQUARIO, {"id": "res-0003", **args_aquario}),
             )
 
-            sobreposta = self._executar(
-                enviar,
+            corpo_sobreposta, headers_sobreposta = pedido(
                 "tools/call",
                 name=RESERVAR,
                 arguments={
@@ -452,7 +451,18 @@ class Processo(Contrato):
                     "responsavel": "Biff",
                 },
             )
-            self._conferir_erro(sobreposta, INDISPONIVEL)
+            status, resposta_sobreposta = enviar(corpo_sobreposta, headers_sobreposta)
+            self.assertEqual(status, 400)
+            self.assertEqual(resposta_sobreposta["jsonrpc"], "2.0")
+            self.assertEqual(resposta_sobreposta["id"], corpo_sobreposta["id"])
+            self.assertNotIn("result", resposta_sobreposta)
+            erro = resposta_sobreposta["error"]
+            self.assertEqual(erro["code"], -32021)
+            self.assertIsInstance(erro["message"], str)
+            self.assertTrue(erro["message"].strip())
+            self.assertEqual(
+                erro["data"], {"requiredCapabilities": {"elicitation": {"form": {}}}}
+            )
 
         with servidor_http(self, porta_livre()) as (enviar, _):
             tools = self._executar(enviar, "tools/list")["tools"]
