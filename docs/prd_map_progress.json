@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T02:53:28Z",
+  "updatedAt": "2026-12-30T03:15:08Z",
   "features": [
     {
       "id": "F01",
@@ -38,11 +38,11 @@
     {
       "id": "F04",
       "name": "Ferramenta de Reserva de Sala no Caminho Livre",
-      "status": "todo",
+      "status": "done",
       "wave": 4,
       "priority": 1,
       "specPath": "docs/F04-reserva-caminho-livre/",
-      "updatedAt": "2026-12-30T02:53:28Z",
+      "updatedAt": "2026-12-30T03:15:08Z",
       "note": ""
     },
     {
