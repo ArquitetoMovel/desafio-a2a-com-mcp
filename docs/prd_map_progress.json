@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T01:57:19Z",
+  "updatedAt": "2026-12-30T02:00:52Z",
   "features": [
     {
       "id": "F01",
@@ -21,8 +21,8 @@
       "status": "todo",
       "wave": 2,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F02-transporte-mcp/",
+      "updatedAt": "2026-12-30T02:00:52Z",
       "note": ""
     },
     {
