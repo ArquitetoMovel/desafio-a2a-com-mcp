@@ -5,6 +5,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
+from socket import socket
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,38 @@ def main() -> int:
     except ValueError as erro:
         registrar("erro", mensagem=str(erro))
         return 1
-    registrar("pronto", porta=config.porta, endpoint=config.endpoint)
+    import uvicorn
+    from a2a import criar_app
+    from host_mcp import HostMCP
+    from tarefas import Tarefas
+
+    class ServidorHTTP(uvicorn.Server):
+        async def startup(self, sockets: list[socket] | None = None) -> None:
+            await super().startup(sockets)
+            if self.started:
+                registrar("pronto", porta=config.porta, endpoint=config.endpoint)
+
+    app = criar_app(config, Tarefas(HostMCP(config.mcp_url)))
+    servidor = ServidorHTTP(
+        uvicorn.Config(
+            app,
+            host="127.0.0.1",
+            port=config.porta,
+            lifespan="on",
+            ws="none",
+            access_log=False,
+            log_config=None,
+            log_level="critical",
+        )
+    )
+    try:
+        servidor.run()
+    except (OSError, SystemExit):
+        registrar("erro", mensagem="Falha ao iniciar o agente A2A.", porta=config.porta)
+        return 1
+    if not servidor.started:
+        registrar("erro", mensagem="Falha na inicialização do aplicativo A2A.")
+        return 1
     return 0
 
 
