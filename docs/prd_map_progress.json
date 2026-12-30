@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T03:20:02Z",
+  "updatedAt": "2026-12-30T04:21:31Z",
   "features": [
     {
       "id": "F01",
@@ -48,11 +48,11 @@
     {
       "id": "F05",
       "name": "Ciclo MRTR Stateless e Proteção Criptográfica de `requestState`",
-      "status": "todo",
+      "status": "done",
       "wave": 5,
       "priority": 1,
       "specPath": "docs/F05-mrtr-request-state/",
-      "updatedAt": "2026-12-30T03:20:02Z",
+      "updatedAt": "2026-12-30T04:21:31Z",
       "note": ""
     },
     {
@@ -116,6 +116,11 @@
       "id": "D04",
       "title": "Transporte MCP",
       "decision": "O Server do SDK usa Streamable HTTP stateless com JSON e pré-validação ASGI dos metadados e espelhos antes da seleção de transporte."
+    },
+    {
+      "id": "D05",
+      "title": "MRTR e proteção de requestState",
+      "decision": "RequestStateBoundary do SDK mcp==2.0.0 anexado em Server.middleware com RequestStateSecurity(keys=[config.chave], ttl=900.0, audience='central-de-salas'), AES-256-GCM + HKDF-SHA256 e validação fail-closed antes de on_call_tool."
     }
   ],
   "notes": ""
