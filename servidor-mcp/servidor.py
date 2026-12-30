@@ -1,11 +1,13 @@
 """Inicialização do servidor MCP da Central de Salas."""
 
 import json
+import logging
 import os
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from socket import socket
 
 from dominio import Dados, carregar_dados
 
@@ -49,7 +51,42 @@ def main() -> int:
     except ValueError as erro:
         registrar("erro", mensagem=str(erro))
         return 1
-    registrar("pronto", porta=config.porta, endpoint=config.endpoint)
+    import uvicorn
+
+    class ServidorHTTP(uvicorn.Server):
+        async def startup(self, sockets: list[socket] | None = None) -> None:
+            await super().startup(sockets)
+            if self.started:
+                registrar("pronto", porta=config.porta, endpoint=config.endpoint)
+
+    from transporte import Registro, criar_app
+
+    registro = Registro()
+    app = criar_app(config, registro, registrar)
+    # O SDK pode emitir diagnósticos com parâmetros de entrada. Usar só os eventos JSON.
+    logging.getLogger("mcp").setLevel(logging.CRITICAL)
+    servidor = ServidorHTTP(
+        uvicorn.Config(
+            app,
+            host="127.0.0.1",
+            port=config.porta,
+            lifespan="on",
+            ws="none",
+            access_log=False,
+            log_config=None,
+            log_level="critical",
+        )
+    )
+    try:
+        servidor.run()
+    except (OSError, SystemExit):
+        registrar(
+            "erro", mensagem="Falha ao iniciar o servidor MCP.", porta=config.porta
+        )
+        return 1
+    if not servidor.started:
+        registrar("erro", mensagem="Falha na inicialização do aplicativo MCP.")
+        return 1
     return 0
 
 

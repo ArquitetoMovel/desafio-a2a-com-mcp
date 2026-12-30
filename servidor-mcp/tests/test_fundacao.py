@@ -162,13 +162,15 @@ class FundacaoMCP(TestCase):
                 self.assertRegex(mensagem.replace(str(alvo), "").lower(), motivo)
 
     def test_boot_mcp(self):
-        for ambiente, porta in [({}, 7301), ({"MCP_PORT": "8401"}, 8401)]:
-            with self.subTest(porta=porta):
-                registro = self.iniciar(
-                    "pronto", REQUEST_STATE_SECRET=self.chave, **ambiente
-                )
-                self.assertEqual(registro["porta"], porta)
-                self.assertEqual(registro["endpoint"], "/mcp")
+        from test_transporte import pedido, porta_livre, servidor_http
+
+        for porta in (None, porta_livre()):
+            with self.subTest(porta=porta), servidor_http(self, porta) as (enviar, _):
+                corpo, headers = pedido("tools/list")
+                status, resposta = enviar(corpo, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(resposta["id"], corpo["id"])
+                self.assertEqual(resposta["result"]["resultType"], "complete")
 
     def test_porta_invalida(self):
         for porta in ("0", "65536", "texto"):
