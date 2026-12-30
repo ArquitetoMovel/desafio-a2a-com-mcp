@@ -47,7 +47,7 @@ def registrar(evento: str, **campos: object) -> None:
 
 def main() -> int:
     try:
-        config, _dados = inicializar()
+        config, dados = inicializar()
     except ValueError as erro:
         registrar("erro", mensagem=str(erro))
         return 1
@@ -59,9 +59,11 @@ def main() -> int:
             if self.started:
                 registrar("pronto", porta=config.porta, endpoint=config.endpoint)
 
+    from consultas import registrar_consultas
     from transporte import Registro, criar_app
 
     registro = Registro()
+    registrar_consultas(registro, dados)
     app = criar_app(config, registro, registrar)
     # O SDK pode emitir diagnósticos com parâmetros de entrada. Usar só os eventos JSON.
     logging.getLogger("mcp").setLevel(logging.CRITICAL)
