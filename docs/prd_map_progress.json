@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T04:21:31Z",
+  "updatedAt": "2026-12-30T12:32:06Z",
   "features": [
     {
       "id": "F01",
@@ -61,8 +61,8 @@
       "status": "todo",
       "wave": 6,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F06-host-mcp/",
+      "updatedAt": "2026-12-30T12:32:06Z",
       "note": ""
     },
     {
