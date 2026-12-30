@@ -33,6 +33,14 @@ AoConflitar = Callable[
     ],
     Awaitable[types.CallToolResult | types.InputRequiredResult],
 ]
+AoRetomar = Callable[
+    [
+        ServerRequestContext,
+        types.CallToolRequestParams,
+        ReservarSala,
+    ],
+    Awaitable[types.CallToolResult | types.InputRequiredResult],
+]
 
 
 def criar_reserva(
@@ -75,6 +83,7 @@ def registrar_reservas(
     registro: Registro,
     dados: Dados,
     ao_conflitar: AoConflitar | None = None,
+    ao_retomar: AoRetomar | None = None,
 ) -> None:
     tratar_conflito = ao_conflitar or _conflito_indisponivel
 
@@ -85,6 +94,15 @@ def registrar_reservas(
             pedido = ReservarSala.model_validate(params.arguments)
             if not pedido.responsavel.strip():
                 raise ValueError("Responsável vazio.")
+        except ValueError as erro:
+            raise MCPError(types.INVALID_PARAMS, "Argumentos inválidos.") from erro
+
+        if params.request_state is not None or params.input_responses is not None:
+            if ao_retomar is None:
+                raise MCPError(types.INVALID_PARAMS, "Retomada indisponível.")
+            return await ao_retomar(ctx, params, pedido)
+
+        try:
             inicio, fim = validar_intervalo(
                 dados, pedido.sala, pedido.inicio, pedido.fim
             )
