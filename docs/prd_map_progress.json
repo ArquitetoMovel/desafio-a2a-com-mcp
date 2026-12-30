@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T16:14:54Z",
+  "updatedAt": "2026-12-30T22:44:16Z",
   "features": [
     {
       "id": "F01",
@@ -68,12 +68,12 @@
     {
       "id": "F07",
       "name": "Agente como Servidor A2A v1.0 e Máquina de Estados de Tasks",
-      "status": "todo",
+      "status": "done",
       "wave": 7,
       "priority": 1,
       "specPath": "docs/F07-servidor-a2a/",
-      "updatedAt": "2026-12-30T16:14:54Z",
-      "note": ""
+      "updatedAt": "2026-12-30T22:44:16Z",
+      "note": "TC01–14 e AC01–16 aprovados em e48d3f2. Validador 36/36. F08 mantém aceite próprio da ponte MRTR."
     },
     {
       "id": "F08",
@@ -126,6 +126,11 @@
       "id": "D06",
       "title": "Host MCP do agente",
       "decision": "HostMCP usa mcp.types e POST JSON via httpx2. Cada envio tem prazo total de 20 s. A pausa privada preserva a política lida, os argumentos, a chave, o token opaco, as alternativas e o traceparent para retomada explícita."
+    },
+    {
+      "id": "D07",
+      "title": "Servidor A2A e Tasks em memória",
+      "decision": "O agente usa Starlette e Uvicorn com uma instância de Tarefas por processo. SendMessage devolve result.task e GetTask devolve result. A ausência de A2A-Version é tolerada para o starter. A pausa de F06 fica em memória por taskId, fora da representação pública."
     }
   ],
   "notes": ""
