@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-28T21:47:49Z",
+  "updatedAt": "2026-12-30T01:52:10Z",
   "features": [
     {
       "id": "F01",
@@ -11,8 +11,8 @@
       "status": "todo",
       "wave": 1,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F01-fundacao-e-dados/",
+      "updatedAt": "2026-12-30T01:52:10Z",
       "note": ""
     },
     {
