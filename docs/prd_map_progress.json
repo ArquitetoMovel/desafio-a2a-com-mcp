@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T12:39:00Z",
+  "updatedAt": "2026-12-30T16:14:54Z",
   "features": [
     {
       "id": "F01",
@@ -71,8 +71,8 @@
       "status": "todo",
       "wave": 7,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F07-servidor-a2a/",
+      "updatedAt": "2026-12-30T16:14:54Z",
       "note": ""
     },
     {
