@@ -2,4 +2,10 @@
 name = "salas-agente"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["mcp==2.0.0"]
+dependencies = [
+    "mcp==2.0.0",
+    "anyio==4.16.0; python_version < '3.11'",
+    "anyio==4.17.0; python_version >= '3.11'",
+    "httpx2==2.14.0; python_version < '3.11'",
+    "httpx2==2.18.4; python_version >= '3.11'",
+]
