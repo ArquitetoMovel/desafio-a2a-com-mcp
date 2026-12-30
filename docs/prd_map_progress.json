@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T03:15:08Z",
+  "updatedAt": "2026-12-30T03:20:02Z",
   "features": [
     {
       "id": "F01",
@@ -51,8 +51,8 @@
       "status": "todo",
       "wave": 5,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F05-mrtr-request-state/",
+      "updatedAt": "2026-12-30T03:20:02Z",
       "note": ""
     },
     {
