@@ -18,14 +18,20 @@ MCP = AGENTE.parent / "servidor-mcp"
 
 
 @asynccontextmanager
-async def servidor(caso, projeto=AGENTE, **ambiente):
+async def servidor(caso, projeto=AGENTE, porta=None, **ambiente):
     """Devolve a URL base e a lista de chamadas preenchida ao encerrar."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        porta = sock.getsockname()[1]
-    if projeto == MCP:
+    projeto = Path(projeto)
+    if porta is None:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            porta = sock.getsockname()[1]
+    else:
+        porta = int(porta)
+    segredo = None
+    if (projeto / "servidor.py").is_file():
         modulo, endpoint = "servidor", "/mcp"
-        ambiente.update(MCP_PORT=str(porta), REQUEST_STATE_SECRET=secrets.token_hex(32))
+        ambiente["MCP_PORT"] = str(porta)
+        segredo = ambiente.setdefault("REQUEST_STATE_SECRET", secrets.token_hex(32))
     else:
         modulo, endpoint = "agente_salas", "/a2a"
         ambiente["AGENTE_PORT"] = str(porta)
@@ -40,10 +46,10 @@ async def servidor(caso, projeto=AGENTE, **ambiente):
     )
     chamadas = []
     try:
-        linha = await asyncio.wait_for(processo.stderr.readline(), 10)
-        caso.assertTrue(linha, f"{modulo} encerrou antes de anunciar prontidão")
+        pronto = await asyncio.wait_for(processo.stderr.readline(), 10)
+        caso.assertTrue(pronto, f"{modulo} encerrou antes de anunciar prontidão")
         caso.assertEqual(
-            json.loads(linha),
+            json.loads(pronto),
             {"evento": "pronto", "porta": porta, "endpoint": endpoint},
         )
         yield f"http://127.0.0.1:{porta}", chamadas
@@ -58,6 +64,11 @@ async def servidor(caso, projeto=AGENTE, **ambiente):
                 await asyncio.wait_for(processo.wait(), 5)
     caso.assertEqual(saida, b"")
     caso.assertNotIn(b"requestState", log)
+    if segredo:
+        segredo_bytes = segredo.encode()
+        caso.assertNotIn(segredo_bytes, pronto)
+        caso.assertNotIn(segredo_bytes, saida)
+        caso.assertNotIn(segredo_bytes, log)
     for linha in log.splitlines():
         evento = json.loads(linha)
         if evento["evento"] == "chamada":
@@ -103,6 +114,72 @@ class FundacaoAgente(IsolatedAsyncioTestCase):
                 self.assertEqual(resposta.status_code, 200)
                 interface = resposta.json()["supportedInterfaces"][0]
                 self.assertEqual(interface["url"], base + "/a2a")
+
+    async def test_servidor_porta_e_chave_explicitas(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            porta_fixa = sock.getsockname()[1]
+        chave_fixa = secrets.token_hex(32)
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+            "MCP-Protocol-Version": "2026-07-28",
+            "Mcp-Method": "tools/list",
+        }
+
+        async def consultar(base, identificador):
+            corpo = {
+                "jsonrpc": "2.0",
+                "id": identificador,
+                "method": "tools/list",
+                "params": {
+                    "_meta": {
+                        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                        "io.modelcontextprotocol/clientInfo": {
+                            "name": "agente-central-de-salas",
+                            "version": "1.0.0",
+                        },
+                        "io.modelcontextprotocol/clientCapabilities": {
+                            "elicitation": {"form": {}},
+                        },
+                    }
+                },
+            }
+            async with httpx2.AsyncClient(base_url=base, trust_env=False) as cliente:
+                resposta = await cliente.post("/mcp", headers=headers, json=corpo)
+            self.assertEqual(resposta.status_code, 200)
+            dados = resposta.json()
+            self.assertEqual(dados["id"], identificador)
+            self.assertEqual(dados["result"]["resultType"], "complete")
+            self.assertEqual(len(dados["result"]["tools"]), 3)
+            return dados
+
+        esperada = f"http://127.0.0.1:{porta_fixa}"
+        for rodada, projeto in ((1, MCP), (2, str(MCP))):
+            async with servidor(
+                self, projeto, porta=porta_fixa, REQUEST_STATE_SECRET=chave_fixa
+            ) as (base, chamadas):
+                self.assertEqual(base, esperada)
+                await consultar(base, f"lista-{rodada}")
+            self.assertEqual(
+                chamadas,
+                [
+                    {
+                        "evento": "chamada",
+                        "method": "tools/list",
+                        "id": f"lista-{rodada}",
+                    }
+                ],
+            )
+            self.assertNotIn(chave_fixa, json.dumps(chamadas))
+
+        async with servidor(self, MCP) as (base_padrao, chamadas_padrao):
+            self.assertTrue(base_padrao.startswith("http://127.0.0.1:"))
+            await consultar(base_padrao, "lista-padrao")
+        self.assertEqual(
+            chamadas_padrao,
+            [{"evento": "chamada", "method": "tools/list", "id": "lista-padrao"}],
+        )
 
     def falha_de_boot(self, porta):
         processo = subprocess.run(
