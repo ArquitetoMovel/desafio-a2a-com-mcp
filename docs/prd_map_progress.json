@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-30T22:44:16Z",
+  "updatedAt": "2026-12-31T00:58:11Z",
   "features": [
     {
       "id": "F01",
@@ -81,8 +81,8 @@
       "status": "todo",
       "wave": 8,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F08-ponte-a2a-mcp/",
+      "updatedAt": "2026-12-31T00:58:11Z",
       "note": ""
     },
     {
