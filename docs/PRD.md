@@ -6,7 +6,7 @@
 
 O valor central do produto está na costura explícita de estado entre dois protocolos sem sessão: o padrão **MRTR (*Multi Round-Trip Request*)** do MCP — que devolve `resultType: "input_required"`, solicita uma elicitation em form mode e transporta o contexto selado no token opaco `requestState` — e o ciclo de vida de **Tasks** do A2A — que pausa em `TASK_STATE_INPUT_REQUIRED` e retoma via `SendMessage` referenciando a mesma Task. Sem uso de LLM no caminho de execução, o agente interpreta comandos em formato fixo de forma 100% determinística, demonstrando na prática a opacidade do A2A e a separação entre protocolo e domínio.
 
-A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta `7300` (`/.well-known/agent-card.json` e `/a2a`), a propagação de ponta a ponta do header `traceparent` com registro em `stderr`, a proteção criptográfica do `requestState` com `REQUEST_STATE_SECRET` resistente a adulteração e reinicialização do servidor MCP, e a conformidade integral com as 36 verificações automatizadas do validador (`validador/validar.py`) e os 13 passos do fluxo de avaliação.
+A entrega inclui o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta `7300` (`/.well-known/agent-card.json` e `/a2a`), a propagação de `traceparent` até o `stderr` do MCP e a proteção de `requestState` com `REQUEST_STATE_SECRET`. O aceite combina as 36 verificações do validador, os 13 passos do avaliador com as condições iniciais de F09 e os testes complementares da seção 9.
 
 ## 2. Problema e Oportunidade
 
@@ -54,24 +54,25 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 
 ### Perfil Comportamental
 
-- Todos os perfis valorizam comportamento estritamente determinístico (mesma entrada produz sempre a mesma saída), aderência literal aos contratos wire em `exemplos/wire/` e mensagens de erro exatas sem formatação criativa.
+- Com o mesmo pedido e a mesma disponibilidade, a lista de alternativas e sua mensagem são idênticas. IDs, tokens e disponibilidade refletem a execução corrente. Os exemplos de `exemplos/wire/` ilustram os contratos e o estado da agenda no momento da captura.
 - Esperam diagnósticos rápidos via códigos JSON-RPC/HTTP padronizados e logs concisos em `stderr`, sem dependência de bancos externos, containers ou serviços de LLM.
 
 ## 4. Objetivos
 
 ### Objetivos do Produto
 
-1. **Garantir conformidade integral de protocolo MCP v2 (`2026-07-28`)** no servidor Streamable HTTP stateless com 3 tools, 1 resource, validação obrigatória de `_meta`/headers e semântica correta dos dois tipos de erro.
+1. **Atender ao perfil MCP do desafio** com o SDK v2 e a revisão `2026-07-28`, incluindo descoberta, 3 tools, 1 resource, validação do transporte Streamable HTTP stateless e distinção entre erros de protocolo e de execução.
 2. **Implementar o ciclo MRTR stateless e seguro** na reserva em conflito, com negociação de capability por requisição, elicitation em form mode e `requestState` criptograficamente íntegro capaz de sobreviver a reinicializações do servidor MCP.
 3. **Construir a ponte determinística A2A v1.0 ↔ MCP** em dois processos separados, expondo Agent Card v1.0, `SendMessage`, `GetTask`, pausa/retomada de Tasks isoladas e propagação de `traceparent` sem vazar `requestState`.
-4. **Assegurar reprodutibilidade total de entrega** a partir de um clone limpo, mantendo `dados/`, `validador/` e `exemplos/` inalterados e documentando subida, arquitetura da ponte, decisões técnicas e evidência completa do validador no `README.md`.
+4. **Entregar um fork público reproduzível** na branch `main`, com a estrutura do starter preservada, `dados/`, `validador/` e `exemplos/` inalterados e instruções verificadas em clone limpo.
 
 ### Métricas de Sucesso
 
 - **Conformidade MCP automatizada:** 20 de 20 verificações (verificações 01 a 20 de `validador/validar.py`) retornando `PASS`.
 - **Conformidade A2A e ponte automatizada:** 16 de 16 verificações (verificações 21 a 36 de `validador/validar.py`) retornando `PASS`, totalizando 36/36 com código de saída `0`.
-- **Integridade e sobrevivência de `requestState`:** 100% de rejeição com `-32602` em adulteração de 1+ caracteres, 0 vazamentos de `requestState` em respostas A2A, TTL configurado entre 5 e 30 minutos (padrão 15 minutos / 900 segundos) e 100% de conclusão de retry após reinicialização do processo `servidor-mcp`.
-- **Rastreabilidade e determinismo:** 100% das requisições MCP do agente precedidas por `tools/list`, 100% dos retries usando `id` JSON-RPC distinto do request inicial, 100% de preservação do `trace-id` no `stderr` do servidor MCP, 0 dependências de provedores de LLM no `pyproject.toml` e 0 alterações em `dados/`, `validador/` e `exemplos/`.
+- **Integridade e sobrevivência de `requestState`** — Adulteração e expiração recebem `-32602` sem nova reserva. O retry válido com a mesma chave e identidade do servidor sobrevive ao reinício do MCP e conclui a reserva se a alternativa continua livre. Nenhuma saída A2A expõe o token.
+- **Rastreabilidade** — O agente executa `tools/list` antes do primeiro `tools/call`. Cada retry tem novo `id` JSON-RPC. Todas as chamadas MCP de uma Task rastreada preservam o `trace-id` recebido via A2A.
+- **Determinismo e entrega** — Pausas equivalentes têm mensagens idênticas. A entrega não inclui SDK de provedor de LLM nem alterações nos diretórios protegidos.
 
 ## 5. Histórias de Usuário
 
@@ -82,7 +83,7 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 
 ### F02. Transporte Streamable HTTP Stateless e Contrato MCP Base
 - Como cliente MCP, quero enviar requisições JSON-RPC 2.0 via `POST /mcp` na porta `7301` com `_meta` e headers espelhados para interagir com o servidor de forma 100% stateless.
-- Como cliente MCP, quero receber erro JSON-RPC `-32602` com HTTP `400` quando omitir `io.modelcontextprotocol/protocolVersion` ou `io.modelcontextprotocol/clientCapabilities` no `_meta`, e erro `-32020` quando os headers `MCP-Protocol-Version`, `Mcp-Method` ou `Mcp-Name` divergirem do corpo.
+- Como cliente MCP, quero receber erro JSON-RPC `-32602` com HTTP `400` quando omitir `io.modelcontextprotocol/protocolVersion` ou `io.modelcontextprotocol/clientCapabilities` no `_meta`, e erro `-32020` se um header espelhado obrigatório estiver ausente ou divergir do corpo.
 - Como operador, quero visualizar no `stderr` do servidor MCP cada requisição recebida com método, `id` e `traceparent` para depurar descoberta, retries e propagação de rastreamento.
 
 ### F03. Ferramentas de Consulta e Resource da Política de Uso
@@ -95,8 +96,8 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 - Como sistema, quero persistir em memória cada reserva criada durante a vida do processo para que consultas e reservas subsequentes enxerguem o novo bloqueio de horário.
 
 ### F05. Ciclo MRTR Stateless e Proteção Criptográfica de `requestState`
-- Como cliente MCP com capability `elicitation.form`, quero receber `resultType: "input_required"` com uma elicitation em form mode listando até 3 salas alternativas ordenadas e um `requestState` opaco quando a sala pedida estiver ocupada.
-- Como cliente MCP sem capability `elicitation.form`, quero receber erro JSON-RPC `-32021` com HTTP `400` e `data.requiredCapabilities` ao tentar reservar sala em conflito.
+- Como cliente MCP com capability `elicitation.form`, quero receber `resultType: "input_required"` com uma elicitation em form mode listando até 3 salas alternativas ordenadas e um `requestState` opaco quando a sala pedida estiver ocupada e houver alternativas.
+- Como cliente MCP sem capability `elicitation.form`, quero receber erro JSON-RPC `-32021` com HTTP `400` e `data.requiredCapabilities` quando o conflito exigir uma elicitação.
 - Como cliente MCP, quero reenviar `tools/call` com novo `id`, `inputResponses` e o `requestState` intacto para concluir a reserva na sala escolhida (mesmo que o servidor MCP tenha sido reiniciado) ou recusar com `action: "decline"`/`"cancel"` sem erro.
 - Como sistema, quero rejeitar com `-32602` qualquer `requestState` adulterado ou expirado e impedir que argumentos adulterados no retry produzam efeitos na reserva.
 
@@ -117,7 +118,7 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 
 ### F09. Conformidade End-to-End e Documentação de Entrega
 - Como avaliador, quero executar os comandos do `README.md` em um clone limpo, rodar `validador/validar.py` obtendo 36/36 `PASS` e conferir no documento onde a ponte acontece, como o `requestState` é protegido e qual foi a saída completa do validador.
-- Como avaliador, quero verificar que `dados/`, `validador/` e `exemplos/` permanecem intocados e que o fluxo manual de 13 passos (incluindo restart do servidor MCP e inspeção do `stderr`) passa integralmente.
+- Como avaliador, quero reproduzir os 13 passos com a agenda prevista para cada cenário, confirmar a integridade dos arquivos originais e acessar a entrega pelo link público da `main` do fork.
 
 ## 6. Funcionalidades
 
@@ -133,7 +134,8 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
   - `dados/salas.json`: lista fixa de 5 salas (`sala-aquario` cap. 4, `sala-porao` cap. 6, `sala-garagem` cap. 12, `sala-fusca` cap. 12, `sala-mirante` cap. 20) com `id`, `nome`, `capacidade` e `recursos`.
   - `dados/reservas.json`: 2 reservas iniciais (`res-0001` em `sala-garagem` 14:00–15:00 por `Marty`; `res-0002` em `sala-fusca` 16:00–17:00 por `Jennifer`, em `2026-11-03`, fuso `-03:00`), carregadas em armazenamento em memória mutável por processo (não persiste em disco entre restarts).
   - `dados/politica-de-uso.md`: conteúdo integral em UTF-8 e extração da versão da primeira linha (`versao: 2026-11-01` → `2026-11-01`).
-- Parametrização por variáveis de ambiente com defaults exatos: porta do servidor MCP `7301` (`MCP_PORT`, caminho `/mcp`), porta do agente A2A `7300` (`AGENTE_PORT`, caminho `/a2a`), URL do servidor MCP no agente `http://127.0.0.1:7301/mcp` (`MCP_URL`), e `REQUEST_STATE_SECRET` obrigatória no servidor MCP com no mínimo 32 bytes de aleatoriedade (ex.: 64 caracteres hex gerados com `python3 -c "import secrets; print(secrets.token_hex(32))"`).
+- Parametrização por variáveis de ambiente com defaults exatos: porta do servidor MCP `7301` (`MCP_PORT`, caminho `/mcp`), porta do agente A2A `7300` (`AGENTE_PORT`, caminho `/a2a`), URL do servidor MCP no agente `http://127.0.0.1:7301/mcp` (`MCP_URL`).
+- O servidor lê `REQUEST_STATE_SECRET` exclusivamente do ambiente. O projeto adota hexadecimal, conforme o gerador do [enunciado original](https://github.com/devfullcycle/desafio-a2a-com-mcp/blob/263f17e202fd861d14aa7a5e6a539d13a62857c3/README.md#L181-L185). Gerar ao menos 32 bytes aleatórios com `python3 -c "import secrets; print(secrets.token_hex(32))"` e exportar o resultado sem registrá-lo. Cada [par hexadecimal representa um byte](https://docs.python.org/3/library/secrets.html#secrets.token_hex). O gerador fornece a aleatoriedade e a inicialização verifica formato e tamanho.
 - Logger estruturado escrevendo exclusivamente em `stderr` (nunca em `stdout`), preservando a integridade do fluxo de saída do processo.
 - Imutabilidade garantida dos diretórios `dados/`, `validador/` e `exemplos/`.
 
@@ -143,7 +145,7 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 
 **Error Handling:**
 - `REQUEST_STATE_SECRET` ausente ou vazia no servidor MCP: encerra a inicialização imediatamente (fail-fast com código de saída diferente de `0`) registrando no `stderr` que a variável de ambiente é obrigatória.
-- `REQUEST_STATE_SECRET` com menos de 32 bytes de entropia: encerra a inicialização imediatamente registrando no `stderr` o requisito mínimo de 32 bytes e o comando seguro de geração.
+- Se a chave contiver caracteres fora de `[0-9a-fA-F]`, tiver quantidade ímpar de dígitos ou resultar em menos de 32 bytes após decodificação, abortar a inicialização com código diferente de `0`. Informar o requisito no `stderr` sem imprimir o segredo.
 - Arquivo ausente ou JSON inválido em `dados/salas.json`, `dados/reservas.json` ou `dados/politica-de-uso.md`: encerra o processo no boot informando no `stderr` o caminho exato e o erro de leitura/parse.
 
 ---
@@ -158,23 +160,24 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 
 **Capabilities:**
 - Endpoint único Streamable HTTP `POST /mcp` na porta `7301`, operando em modo 100% stateless (sem sessão MCP, sem inferência de `protocolVersion` ou `clientCapabilities` a partir de requisições anteriores).
-- Declaração de capabilities do servidor `tools` e `resources`, e retorno de `_meta["io.modelcontextprotocol/serverInfo"]` (`name: "central-de-salas"`, `version: "1.0.0"`).
+- Responder a [`server/discover`](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) com `supportedVersions` incluindo `2026-07-28`, `capabilities.tools`, `capabilities.resources` e `_meta["io.modelcontextprotocol/serverInfo"]` (`name: "central-de-salas"`, `version: "1.0.0"`). O agente pode iniciar por `tools/list`.
 - Validação obrigatória por requisição em `params._meta`:
   - Presença de `io.modelcontextprotocol/protocolVersion` (esperado `2026-07-28`).
   - Presença de `io.modelcontextprotocol/clientCapabilities` (objeto JSON).
   - Ausência de qualquer um dos dois campos retorna HTTP `400` com erro JSON-RPC `-32602`.
-- Validação de headers HTTP espelhados do corpo JSON-RPC: `MCP-Protocol-Version`, `Mcp-Method` e, quando aplicável em `tools/call` e `resources/read`, `Mcp-Name`. Divergência entre header e corpo retorna erro JSON-RPC `-32020` com HTTP `400`.
+- Validar `Origin` e os headers conforme o [transporte Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). `MCP-Protocol-Version` e `Mcp-Method` são obrigatórios. `Mcp-Name` é obrigatório em `tools/call` (`params.name`) e `resources/read` (`params.uri`) e não se aplica às operações de descoberta e listagem.
 - Rejeição de `tools/call` para tool inexistente (ex.: `voar_delorean`) por erro de protocolo `-32602` ou por erro de execução `isError: true`.
 - Registro em `stderr` de cada requisição recebida contendo, no mínimo, o método (`method`), o identificador JSON-RPC (`id`) e o valor exato de `traceparent` quando presente em `params._meta`.
 
 **Experience:**
-- Cliente envia `POST /mcp` com headers `Content-Type: application/json`, `Accept: application/json, text/event-stream`, `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method` e opcionalmente `Mcp-Name`.
+- Cliente envia `POST /mcp` com headers `Content-Type: application/json`, `Accept: application/json, text/event-stream`, `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method` e `Mcp-Name` quando exigido pelo método.
 - O transporte valida headers e `_meta`, extrai `protocolVersion`, `clientCapabilities` e `traceparent`, registra linha no `stderr`, despacha para a tool ou resource registrado e devolve resposta JSON-RPC 2.0 com `resultType` (`"complete"` ou `"input_required"`) e HTTP `200`, encerrando a requisição HTTP imediatamente.
 
 **Error Handling:**
 - Requisição sem `params._meta["io.modelcontextprotocol/protocolVersion"]`: retorna HTTP `400` e JSON-RPC `error.code = -32602` indicando campo obrigatório ausente.
 - Requisição sem `params._meta["io.modelcontextprotocol/clientCapabilities"]`: retorna HTTP `400` e JSON-RPC `error.code = -32602` indicando campo obrigatório ausente.
-- Header `MCP-Protocol-Version`, `Mcp-Method` ou `Mcp-Name` divergente do corpo JSON-RPC: retorna HTTP `400` e JSON-RPC `error.code = -32020`.
+- `Origin` presente e inválido recebe HTTP `403`. Com corpo válido, header espelhado obrigatório ausente, malformado ou divergente recebe HTTP `400` e JSON-RPC `-32020`.
+- Versão igual no header e no corpo, porém [sem suporte](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning), recebe `-32022` com `error.data.requested` e `error.data.supported`.
 - Chamada `tools/call` para ferramenta não registrada: recusa a execução com erro JSON-RPC `-32602` ou resultado `complete` com `isError: true`.
 - Corpo JSON malformado ou estrutura JSON-RPC inválida: retorna HTTP `400` com erro JSON-RPC padrão (`-32700` ou `-32600`).
 
@@ -206,6 +209,7 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
   - Calcula sobreposição com reservas existentes na mesma sala pela regra estrita `inicio_pedido < fim_existente` e `inicio_existente < fim_pedido` (reservas adjacentes como `14:00–15:00` e `15:00–16:00` não conflitam).
   - Retorna `resultType: "complete"`, `isError: false`, `structuredContent` (`{"sala": "<id>", "livre": <bool>, "conflitos": [{"id", "inicio", "fim", "responsavel"}]}`) conforme `outputSchema` `Disponibilidade`, e o mesmo JSON em bloco `content` de texto.
 - Resource `politica://uso`:
+  - [`resources/list`](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) anuncia a URI `politica://uso` com `mimeType: "text/markdown"` para que clientes possam descobri-la.
   - Respondido via `resources/read` com `uri: "politica://uso"`, `mimeType: "text/markdown"` e `text` igual ao conteúdo de `dados/politica-de-uso.md` (incluindo `versao: 2026-11-01` na primeira linha), conforme `exemplos/wire/05-resources-read-politica.json`.
   - Qualquer outra URI solicitada em `resources/read` (ex.: `politica://inexistente`) é recusada com erro JSON-RPC `-32602` (proibido devolver `contents` vazio).
 
@@ -273,27 +277,29 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
   - Seleciona no máximo 3 alternativas.
   - Exemplo com dados iniciais: conflito em `sala-garagem` (cap. 12) às `14:00–15:00` retorna `["sala-fusca", "sala-mirante"]`.
 - Se nenhuma alternativa atender à regra (ex.: `sala-mirante` cap. 20 ocupada), não emite elicitation: retorna `resultType: "complete"` com `isError: true` e mensagem exata `Sem alternativas disponiveis no intervalo`.
-- Verificação de capability por requisição antes de emitir `input_required`: exige `elicitation.form` declarado em `params._meta["io.modelcontextprotocol/clientCapabilities"]` (ex.: `{"elicitation": {"form": {}}}`). Quando ausente, rejeita com HTTP `400` e erro JSON-RPC `-32021` contendo `data.requiredCapabilities: {"elicitation": {"form": {}}}`, conforme `exemplos/wire/06-erro-32021-sem-elicitation.json`.
+- Quando houver alternativas, verificar se o cliente aceita [elicitação em formulário](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation). Aceitar `{"elicitation":{"form":{}}}` e a forma compatível `{"elicitation":{}}`. `clientCapabilities: {}` ou apenas modo URL não habilitam formulário. O agente sempre declara `form` explicitamente.
 - Emissão da resposta intermediária `resultType: "input_required"` conforme `exemplos/wire/03-tools-call-conflito-input-required.json`:
   - `inputRequests` com exatamente 1 entrada cujo valor é `{"method": "elicitation/create", "params": {"mode": "form", "message": "...", "requestedSchema": {...}}}`.
   - `requestedSchema` plano (`type: "object"`, `required: ["sala"]`) com propriedade `sala` (`type: "string"`) restrita às alternativas ordenadas (`enum` para 2+ alternativas; `enum` ou `const` aceitos para 1 alternativa).
-  - `requestState` opaco protegido criptograficamente usando utilitário oficial do SDK `mcp` v2 (HMAC ou AEAD com chave derivada de `REQUEST_STATE_SECRET`), versionado (ex.: prefixo `v1.`), com expiração configurada entre 5 e 30 minutos (padrão `15` minutos / `900` segundos) e contendo todos os dados necessários para reconstruir a operação (`sala` original, `inicio`, `fim`, `responsavel`, alternativas válidas, chave da elicitation e timestamps `iat`/`exp`).
-  - Zero estado armazenado em memória no servidor entre o `input_required` e o retry: um retry apresentado após reinicialização completa do processo `servidor-mcp` com o mesmo `REQUEST_STATE_SECRET` conclui normalmente.
+  - Proteger o `requestState` com o [SDK Python v2](https://github.com/modelcontextprotocol/python-sdk/blob/v2.0.0/docs/handlers/multi-round-trip.md#protecting-requeststate) usando a chave decodificada de F01 e identidade estável do servidor. Configurar explicitamente `RequestStateSecurity` com TTL padrão de 900 segundos (15 minutos, dentro da faixa de 5 a 30 minutos). A chave padrão do processo se perde no reinício e o TTL padrão do SDK v2.0.0 é de 600 segundos.
+  - O estado autenticado (HMAC ou AEAD) vincula a operação à tool, aos argumentos originais (`sala`, `inicio`, `fim`, `responsavel`), às alternativas oferecidas e à chave de elicitação. Preservar os dados necessários para reconstruir o pedido e validar a expiração sem depender de memória da rodada anterior.
+  - O servidor mantém em memória a agenda do processo, sem armazenar a conversa MRTR. Após reiniciar, valida o token com a mesma chave e identidade e consulta a agenda atual antes de gravar.
 - Processamento do retry (`params.inputResponses` + `params.requestState`) com política *fail-closed*:
   - Valida assinatura/AEAD e expiração (`exp`) do `requestState`; falha rejeita imediatamente com erro JSON-RPC `-32602`.
-  - Proteção contra adulteração de `params.arguments` no retry: se os argumentos reenviados divergirem dos dados selados no `requestState`, ou o servidor rejeita o pedido com erro, ou ignora os argumentos não confiáveis e utiliza exclusivamente os valores selados (nunca permitindo que valores adulterados gerem reserva).
-  - Se a resposta da elicitation traz `action: "accept"` com `content.sala` dentro das alternativas válidas: conclui a reserva na sala escolhida (revalidando disponibilidade no momento da criação) e devolve `resultType: "complete"`, `isError: false`, `structuredContent` com `reservado: true`, conforme `exemplos/wire/04-tools-call-retry.json`.
+  - Se `params.arguments` divergir do pedido selado, rejeitar com `-32602` ou usar exclusivamente os dados selados. O `id` JSON-RPC muda entre as rodadas. A escolha da alternativa vem de `inputResponses`, mantendo a sala original em `params.arguments`.
+  - Em `action: "accept"`, validar `content.sala` contra as opções oferecidas e reconsultar a disponibilidade imediatamente antes da gravação. Se livre, reservar somente a sala escolhida e devolver `resultType: "complete"`, `isError: false` e `structuredContent.reservado: true`, conforme `exemplos/wire/04-tools-call-retry.json`.
+  - Se a alternativa ficou ocupada durante a pausa, retornar `complete` com `isError: true` e informar que a sala escolhida deixou de estar disponível. Não gravar nem substituir a escolha. Se o SDK emitir nova elicitação ao recalcular as opções, devolver `input_required` com a lista atual e novo estado protegido para F08. Sem opções, aplicar a mensagem de conflito sem alternativas.
   - Se a resposta traz `action: "decline"` ou `"cancel"`: conclui sem criar reserva, com `resultType: "complete"`, `isError: false`, `structuredContent` com `reservado: false`, `motivo: "recusado"` e demais campos `null`, conforme `exemplos/wire/11-tools-call-retry-recusa.json`.
 
 **Experience:**
 - Round 1: cliente envia `tools/call` de `reservar_sala` em horário ocupado; servidor calcula alternativas, verifica capability `elicitation.form`, sela `requestState`, devolve `resultType: "input_required"` e encerra a conexão HTTP imediatamente.
-- Round 2: cliente envia novo `tools/call` com novo `id` JSON-RPC, `inputResponses` na mesma chave emitida pelo servidor e `requestState` inalterado; servidor valida integridade/TTL, reconstrói o pedido selado e devolve `resultType: "complete"` (reservado ou recusado).
+- Na retomada, o cliente reenvia os argumentos originais, a chave de elicitação e o token intacto com novo `id`. O servidor valida o estado antes de aplicar a escolha, inclusive se a sala original passou a estar livre após reinício.
 
 **Error Handling:**
 - Conflito sem alternativas com capacidade suficiente: retorna `resultType: "complete"` com `isError: true` e mensagem exata `Sem alternativas disponiveis no intervalo`.
-- Cliente sem capability `elicitation.form`: retorna HTTP `400` com JSON-RPC `-32021` e `data.requiredCapabilities: {"elicitation": {"form": {}}}`.
+- Se for necessário pedir uma escolha e o cliente não aceitar formulário, devolver HTTP `400` e JSON-RPC `-32021` com `data.requiredCapabilities: {"elicitation": {"form": {}}}`, conforme `exemplos/wire/06-erro-32021-sem-elicitation.json`.
 - `requestState` adulterado (ex.: alteração de qualquer caractere) ou expirado (TTL excedido): rejeita *fail-closed* com erro JSON-RPC `-32602`.
-- Argumentos do retry divergentes dos valores selados no `requestState`: rejeita a operação ou aplica exclusivamente os valores selados, impedindo que `sala`, `inicio`, `fim` ou `responsavel` adulterados sejam gravados.
+- Divergência de argumentos no retry segue a regra de validação acima. Um erro interno `-32603` não comprova rejeição válida.
 - Chave de `inputResponses` ausente/incompatível ou sala escolhida fora das alternativas permitidas: rejeita com erro JSON-RPC `-32602` ou `isError: true` sem efetivar reserva.
 
 ---
@@ -317,18 +323,18 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
   - `_meta` contendo `io.modelcontextprotocol/protocolVersion: "2026-07-28"`, `io.modelcontextprotocol/clientInfo: {"name": "agente-central-de-salas", "version": "1.0.0"}`, `io.modelcontextprotocol/clientCapabilities: {"elicitation": {"form": {}}}` e `traceparent` quando fornecido pela camada A2A.
   - Headers HTTP espelhados exatamente com o corpo: `Content-Type: application/json`, `Accept: application/json, text/event-stream`, `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method: <method>` e `Mcp-Name: <name_ou_uri>` em `tools/call` e `resources/read`.
   - Gerador de `id` JSON-RPC estritamente crescente ou único a cada requisição, garantindo que o `id` do retry seja sempre diferente do `id` da requisição inicial.
-- Propagação de rastreamento distribuído W3C: dado um header HTTP `traceparent` no formato `00-<trace-id>-<span-id>-<flags>` recebido na chamada A2A, o agente propaga o **mesmo `trace-id`** (32 hex chars) em `params._meta.traceparent` de todos os requests MCP daquela Task (gerando opcionalmente novo `span-id` de 16 hex chars).
+- Propagação de rastreamento distribuído W3C: dado um header HTTP `traceparent` no formato `00-<trace-id>-<span-id>-<flags>` recebido na chamada A2A, o agente propaga o **mesmo `trace-id`** (32 hex chars) em `params._meta.traceparent` de todos os requests MCP daquela Task (gerando opcionalmente novo `span-id` de 16 hex chars). Se a continuação omitir o header, usar o contexto associado à Task pausada.
 - Manuseio cru de MRTR: o cliente MCP **não** registra callback automático de elicitation; ao receber `resultType: "input_required"`, retorna diretamente para a camada do agente a chave de `inputRequests`, a lista ordenada de alternativas extraída de `requestedSchema.properties.sala` (`enum` ou `const`) e o `requestState` como string estritamente opaca (sem decodificar, inspecionar ou alterar).
 
 **Experience:**
 - Na primeira chamada de reserva (ou inicialização preguiçosa antes do primeiro `tools/call`), o host MCP realiza `tools/list` e `resources/read` (`politica://uso`) levando o `traceparent` da requisição A2A quando disponível.
-- Em cada `reservar_sala`, retorna um de três desfechos estruturados para o agente: reserva concluída (`complete` sem erro), erro de execução da tool (`isError: true` com mensagem exata preservada) ou pausa MRTR (`input_required` cru).
+- `reservar_sala` pode retornar `complete` com reserva, recusa ou erro de execução, ou `input_required` com uma pergunta. O host entrega cada pergunta ao agente, inclusive durante um retry.
 - No retry, recebe os parâmetros originais, a chave da elicitation, o `inputResponses` (`accept` ou `decline`) e o `requestState` opaco, e emite um novo `POST /mcp` com novo `id` JSON-RPC.
 
 **Error Handling:**
-- Servidor MCP inacessível, timeout HTTP (> 30s) ou resposta HTTP 5xx: retorna falha técnica estruturada ao agente sem corromper estado interno.
+- Para cada `SendMessage`, limitar o tempo total das chamadas MCP de modo que o agente responda antes dos 30 segundos de espera do [validador](https://github.com/devfullcycle/desafio-a2a-com-mcp/blob/263f17e202fd861d14aa7a5e6a539d13a62857c3/validador/validar.py#L62-L77). Em indisponibilidade, timeout ou HTTP 5xx, devolver falha técnica para F07. Se houver dúvida sobre a gravação, não repetir automaticamente `reservar_sala`.
 - Ferramenta `reservar_sala` ausente na resposta de `tools/list`: interrompe a execução antes de tentar `tools/call` retornando erro claro de descoberta.
-- Erro de protocolo JSON-RPC (`-32602`, `-32020`, `-32021`) retornado pelo servidor MCP: propaga código e mensagem de erro para tratamento determinístico na camada A2A.
+- Erro de protocolo MCP (`-32602`, `-32020`, `-32021`, `-32022`) segue para o tratamento de falha de F07 com o código e uma descrição segura, sem copiar para o A2A o corpo bruto da resposta.
 - Resource `politica://uso` sem linha `versao:` válida: falha explicitamente antes de emitir artifact incompleto.
 
 ---
@@ -350,10 +356,11 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
   - `defaultInputModes: ["text/plain"]`, `defaultOutputModes: ["text/plain"]`.
   - `skills`: contendo skill com `id: "reservar-sala"`, `name`, `description`, `tags`, `inputModes`, `outputModes` e `examples`.
 - Endpoint `POST /a2a` em JSON-RPC 2.0 aceitando os métodos `SendMessage` e `GetTask`, lendo o header HTTP `traceparent` quando enviado pelo cliente.
+- Processar `A2A-Version: 1.0` segundo o [A2A v1.0, seções 3.6 e 9](https://a2a-protocol.org/v1.0.0/specification/). Versão explícita sem suporte recebe `VersionNotSupportedError` (`-32009`). Como exceção de compatibilidade, aceitar os pedidos `SendMessage` e `GetTask` sem esse header enviados pelo starter. Documentar essa tolerância separadamente da negociação v1.0.
 - Parser determinístico (sem LLM, sem regras de negócio de sala) do pedido em formato fixo: `reservar sala=<id> inicio=<iso8601> fim=<iso8601> responsavel=<nome>`.
 - Máquina de estados explícita da Task armazenada em memória do agente:
   - `SendMessage` sem `taskId` cria nova Task com `id` único (`task-<hex>`) e `contextId` único (`ctx-<hex>`), transitando por `TASK_STATE_SUBMITTED` → `TASK_STATE_WORKING` antes do estado final ou de pausa.
-  - `GetTask` (`params.id`) devolve `{"task": {"id", "contextId", "status", "history", "artifacts"}}` refletindo o estado corrente a qualquer momento, conforme `exemplos/wire/09-a2a-get-task-input-required.json`.
+  - Em `SendMessage`, devolver a Task em `result.task`. Em `GetTask` (`params.id`), devolver a Task diretamente em `result`, com `result.id`, `contextId`, `status`, `history` e `artifacts` quando existirem. Essa distinção segue o [contrato A2A v1.0](https://github.com/a2aproject/A2A/blob/v1.0.0/specification/a2a.proto). O exemplo `09-a2a-get-task-input-required.json` envolve a Task em `result.task` e o validador aceita ambos os formatos. Usar o exemplo 09 como referência para o conteúdo da Task.
   - Conclusão com sucesso: transita para `TASK_STATE_COMPLETED`, registra mensagem do agente no `history` e anexa o artifact de `name: "reserva"` com `artifactId` e `parts: [{"text": "<json>"}]` contendo `reserva`, `sala`, `inicio`, `fim`, `responsavel` e `politica` (versão lida do resource `politica://uso`), conforme `exemplos/wire/10-a2a-send-message-continuacao.json`.
   - Erro de execução da tool MCP (`isError: true`): transita para `TASK_STATE_FAILED` com a mensagem exata retornada pela tool visível em `status.message.parts[].text` e no `history` da Task.
   - Definitividade de estados terminais: `TASK_STATE_COMPLETED`, `TASK_STATE_CANCELED` e `TASK_STATE_FAILED` nunca retornam a `TASK_STATE_WORKING`; qualquer `SendMessage` referenciando `taskId` em estado terminal é recusado com erro JSON-RPC.
@@ -365,9 +372,10 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 
 **Error Handling:**
 - `SendMessage` referenciando `taskId` já em estado terminal (`COMPLETED`, `CANCELED` ou `FAILED`): recusa com erro JSON-RPC (sem alterar o estado nem o histórico da Task).
-- `SendMessage` ou `GetTask` referenciando `taskId` inexistente: retorna erro JSON-RPC informando Task não encontrada.
+- `SendMessage` com `message.taskId` inexistente ou `GetTask` com `params.id` inexistente recebe `TaskNotFoundError` (`-32001`).
 - Texto do pedido inicial fora do formato fixo `reservar sala=... inicio=... fim=... responsavel=...`: termina a Task em `TASK_STATE_FAILED` (ou recusa com erro JSON-RPC `-32602`) com mensagem clara sobre o formato esperado.
 - Tool MCP devolve `isError: true` (ex.: `Sala inexistente: sala-delorean`): transita a Task para `TASK_STATE_FAILED` preservando integralmente a mensagem da tool em `status.message` e `history`.
+- Após a criação da Task, uma falha técnica ou de protocolo em F06 encerra a Task em `TASK_STATE_FAILED`. Registrar uma descrição segura em `status.message` e `history`, limpar a pausa privada e manter a falha consultável por `GetTask`. Se o resultado da gravação for incerto, informar essa incerteza sem confirmar nem descartar a reserva.
 - Método JSON-RPC desconhecido em `/a2a`: retorna erro JSON-RPC `-32601` (`Method not found`).
 
 ---
@@ -384,7 +392,7 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 **Capabilities:**
 - Tradução de `input_required` (MCP) para pausa A2A:
   - Transita a Task para `TASK_STATE_INPUT_REQUIRED`.
-  - Define como mensagem da Task (`status.message.parts[0].text` e entrada `ROLE_AGENT` no `history`) **exatamente** a linha `alternativas: <ids separados por virgula e espaco>`, na mesma ordem recebida no `enum`/`const` da elicitation (ex.: `alternativas: sala-fusca, sala-mirante`), sem prefixo, saudação ou texto adicional, garantindo determinismo byte a byte em pedidos repetidos.
+  - Define como mensagem da Task (`status.message.parts[0].text` e entrada `ROLE_AGENT` no `history`) **exatamente** a linha `alternativas: <ids separados por virgula e espaco>`, na mesma ordem recebida no `enum`/`const` da elicitation (ex.: `alternativas: sala-fusca, sala-mirante`), sem prefixo, saudação ou texto adicional, garantindo determinismo byte a byte quando as alternativas são as mesmas.
   - Armazena em estrutura interna do agente indexada por `taskId` (fora da representação pública da Task): o `requestState` opaco intacto, a chave exata de `inputRequests`, os argumentos originais do `reservar_sala`, a lista ordenada de alternativas válidas e o último `traceparent` associado.
   - Garantia estrita de não vazamento: o `requestState` nunca aparece no Agent Card, em `artifacts`, em `status.message`, em `history` nem em qualquer campo JSON retornado pelo agente A2A.
 - Continuação via `SendMessage` referenciando `taskId` em estado `TASK_STATE_INPUT_REQUIRED`:
@@ -392,6 +400,7 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
   - Se `<valor>` for diferente de `recusar` e não pertencer à lista de alternativas válidas daquela Task: mantém a Task em `TASK_STATE_INPUT_REQUIRED`, registra a interação no `history` e devolve novamente exatamente `alternativas: <ids separados por virgula e espaco>` sem acionar o servidor MCP nem descartar o `requestState`.
   - Se `<valor>` for uma alternativa válida: transita internamente para `TASK_STATE_WORKING`, aciona o retry MCP com novo `id` JSON-RPC, `inputResponses: {<chave>: {"action": "accept", "content": {"sala": "<valor>"}}}`, o `requestState` ecoado sem modificação e `traceparent` propagado; ao receber `complete` com `reservado: true`, limpa o estado pausado interno daquela Task e conclui em `TASK_STATE_COMPLETED` com o artifact `reserva` (incluindo `politica`).
   - Se `<valor>` for `recusar`: aciona o retry MCP com novo `id` JSON-RPC, `inputResponses: {<chave>: {"action": "decline"}}` e o `requestState` ecoado; ao receber `complete` com `reservado: false`, limpa o estado pausado interno e conclui a Task em `TASK_STATE_CANCELED`.
+  - Se o retry retornar outro `input_required`, voltar a `TASK_STATE_INPUT_REQUIRED` na mesma Task. Substituir a chave, as alternativas e o token anteriores pelos da nova rodada, conservar os argumentos originais e o rastreamento e exibir a nova lista. Aguardar nova escolha antes de prosseguir, conforme o [ciclo MRTR](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr).
 - Isolamento concorrente de estado por Task: múltiplas Tasks pausadas ao mesmo tempo (ex.: Task A pausada em `16:00–17:00` e Task B pausada em `14:00–15:00`) mantêm cada uma seu próprio `requestState`, chave de elicitation, alternativas e argumentos originais, concluindo de forma independente sem cruzar estados.
 
 **Experience:**
@@ -404,7 +413,7 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 - Escolha fora da lista de alternativas válidas (`enum`): mantém `TASK_STATE_INPUT_REQUIRED`, preserva o `requestState` intacto e repete a linha exata `alternativas: ...`.
 - Formato de resposta à pausa diferente de `escolha=<valor>`: mantém `TASK_STATE_INPUT_REQUIRED` repetindo a linha `alternativas: ...` sem corromper a pausa.
 - Falha no retry MCP por `requestState` expirado ou rejeitado (`-32602`): transita a Task para `TASK_STATE_FAILED`, limpa o estado pausado interno e expõe o motivo do erro no histórico sem expor o valor do `requestState`.
-- Tool MCP retorna `isError: true` durante o retry (ex.: alternativa foi ocupada entre a pausa e a retomada): transita a Task para `TASK_STATE_FAILED` com a mensagem exata retornada pela tool no histórico.
+- Se a tool devolver `isError: true` durante a retomada, aplicar F07 e descartar a pausa. A Task termina em `TASK_STATE_FAILED` com a mensagem da tool em `status.message` e `history`. Nenhum caminho de falha deixa a Task em `WORKING` ou autoriza a escolha automática de outra sala.
 
 ---
 
@@ -416,19 +425,37 @@ A entrega abrange o servidor MCP na porta `7301` (`/mcp`), o agente A2A na porta
 
 **Capabilities:**
 - Execução verificada de `python3 validador/validar.py --agente http://localhost:7300 --mcp http://localhost:7301` com os dois processos recém-iniciados (via Python 3.10+ / `uv`), alcançando `36 passaram, 0 falharam, de 36 verificacoes` e código de saída `0`.
-- Verificação dos cenários manuais do Fluxo do Avaliador:
-  - Auditoria do `stderr` do servidor MCP confirmando `tools/list` antes do primeiro `tools/call` do agente, presença do `trace-id` impresso pelo validador no `traceparent`, e `id` JSON-RPC distinto entre o primeiro `tools/call` e o retry.
-  - Teste de reinicialização do processo `servidor-mcp` entre o `input_required` e o retry confirmando que o `requestState` continua válido com o mesmo `REQUEST_STATE_SECRET` e conclui a reserva.
-  - Verificação de `git diff` garantindo zero modificações em `dados/`, `validador/` e `exemplos/`, zero segredo hardcoded e zero dependência de LLM em `pyproject.toml`.
-- Substituição do `README.md` raiz pela documentação final da entrega contendo exatamente as 4 seções obrigatórias:
-  1. **Como rodar:** comandos exatos (incluindo geração e exportação de `REQUEST_STATE_SECRET` sem jamais registrar o valor usado, subida dos dois processos e execução do validador) validados a partir de um clone limpo.
+- Entregar o link de um único fork público do [starter](https://github.com/devfullcycle/desafio-a2a-com-mcp/tree/263f17e202fd861d14aa7a5e6a539d13a62857c3) com o conteúdo avaliado na branch `main`. Preservar a estrutura original e verificar o clone dessa branch.
+- Conferir os diretórios protegidos contra o commit original, incluindo alterações já commitadas. O primeiro comando deve terminar com código `0` e o segundo não deve produzir saída.
+
+  ```sh
+  git diff --exit-code 263f17e202fd861d14aa7a5e6a539d13a62857c3 HEAD -- dados/ validador/ exemplos/
+  git status --porcelain --untracked-files=all -- dados/ validador/ exemplos/
+  ```
+- Verificar separadamente a ausência de segredos no código e de dependências de provedores de LLM nos projetos.
+- Substituir o `README.md` raiz pela documentação final da entrega com as quatro seções obrigatórias.
+  1. **Como rodar** — Incluir comandos verificados em clone limpo para gerar e exportar `REQUEST_STATE_SECRET` sem registrar seu valor, subir os dois processos, executar o validador, repetir os cenários abaixo e rodar os testes complementares.
   2. **Onde a ponte acontece:** parágrafo objetivo indicando os arquivos e funções exatos onde `input_required` do MCP vira `TASK_STATE_INPUT_REQUIRED` e onde o `requestState` é reenviado no retry com novo `id`.
-  3. **Decisões técnicas:** explicação de como o `requestState` é protegido criptograficamente, seu tempo de validade (TTL entre 5 e 30 minutos) e onde/como o estado das Tasks é armazenado.
+  3. **Decisões técnicas** — Explicar a proteção do token, o TTL de 900 segundos, o armazenamento das Tasks e as diferenças de compatibilidade descritas em F07. Se uma limitação real do SDK afetar um requisito, documentar a evidência conforme o [enunciado](https://github.com/devfullcycle/desafio-a2a-com-mcp/blob/263f17e202fd861d14aa7a5e6a539d13a62857c3/README.md#L233-L240).
   4. **Saída do validador:** saída completa da última execução com 36/36 `PASS`, colada em bloco de código.
 
 **Experience:**
-- Um avaliador clona o repositório em diretório limpo, executa os comandos de preparação (`uv sync`), exporta `REQUEST_STATE_SECRET`, sobe `servidor-mcp` e `agente` em dois terminais e executa o validador obtendo 36/36 `PASS` de primeira.
-- Ao ler o `README.md`, localiza imediatamente os pontos da ponte no código e reproduz todas as verificações manuais sem ambiguidade.
+
+**Condições para reproduzir os [13 passos do avaliador](https://github.com/devfullcycle/desafio-a2a-com-mcp/blob/263f17e202fd861d14aa7a5e6a539d13a62857c3/README.md#L388-L402)**
+
+As verificações 30 e 33 reservam Fusca e Mirante em 03/11/2026 das 14h às 15h. Na mesma agenda, o pedido da Garagem do passo 7 ficaria sem alternativas. Os reinícios abaixo isolam os cenários de avaliação. Durante o uso normal, cada reserva permanece visível até o encerramento do processo MCP.
+
+| Passos | Preparação e resultado esperado |
+|---|---|
+| 1 a 4 | Clonar a `main`, seguir o README, iniciar os dois processos do zero, conferir o card e executar o validador uma vez. |
+| 5 e 6 | Antes de reiniciar, conferir no `stderr` a descoberta do agente, o `trace-id` impresso pelo validador e os IDs distintos do par de chamadas. Complementar com a verificação isolada de F06, pois o validador também envia requisições diretas ao MCP. |
+| 7 e 8 | Reiniciar o MCP para restaurar a agenda inicial. Enviar o pedido do exemplo 08, conferir `alternativas: sala-fusca, sala-mirante`, escolher Mirante e conferir por `GetTask` o estado `COMPLETED` e o artifact `reserva` com `sala-mirante` e `politica`. |
+| 9 e 10 | Reiniciar o MCP antes de repetir o passo 7, pois o passo 8 ocupou Mirante. Verificar a mesma lista, recusar e conferir `CANCELED`. Pedir `sala-inexistente` em nova Task e conferir `FAILED` e `Sala inexistente: sala-inexistente` no histórico. |
+| 11 | Obter um token com o pedido do exemplo 03, alterar um caractere e conferir `-32602` sem gravação. |
+| 12 | Obter novo token intacto. Reiniciar apenas o MCP **entre a pausa e o retry**, preservando a chave e a identidade do servidor. Retomar antes da expiração com ID novo e confirmar a reserva na alternativa escolhida. |
+| 13 | Repetir o conflito da Garagem com `clientCapabilities: {}` enquanto houver alternativa. Confirmar `-32021`, HTTP `400` e `data.requiredCapabilities`. |
+
+Usar o `request.body` dos exemplos como modelo e obter `taskId`, chaves de `inputRequests` e tokens da execução corrente. A lista com apenas Mirante nos exemplos 08 e 09 é compatível com Fusca já ocupada pelo exemplo 04. O agente sempre reproduz as opções da elicitação recebida.
 
 ## 7. Fora de Escopo
 
@@ -516,30 +543,36 @@ graph TD
 
 ## 9. Critérios de Aceite
 
+Os rótulos **[Validador NN]** identificam o que o [cliente de conformidade](https://github.com/devfullcycle/desafio-a2a-com-mcp/blob/263f17e202fd861d14aa7a5e6a539d13a62857c3/validador/validar.py) observa. Os demais itens exigem testes próprios, inspeção do código ou execução manual. O aceite requer as duas formas de evidência. Manter o validador original intacto.
+
 ### F01. Fundação do Projeto e Carga de Dados do Domínio
 - [ ] `servidor-mcp/` e `agente/` executam como dois processos Python 3.10+ separados gerenciados com `uv` e versões travadas em `pyproject.toml`, sem nenhuma dependência de SDK de provedor de LLM
 - [ ] `servidor-mcp/` carrega na inicialização as 5 salas de `dados/salas.json`, as 2 reservas iniciais de `dados/reservas.json` em memória e a política de `dados/politica-de-uso.md` (versão `2026-11-01`) sem alterar nenhum arquivo em `dados/`, `validador/` ou `exemplos/`
-- [ ] `REQUEST_STATE_SECRET` é lida exclusivamente de variável de ambiente com validação de mínimo de 32 bytes de aleatoriedade; ausência ou tamanho insuficiente aborta a inicialização do servidor MCP e não existe segredo hardcoded no código
+- [ ] `REQUEST_STATE_SECRET` vem somente do ambiente. Uma chave gerada com `secrets.token_hex(32)` é aceita. Ausência, valor vazio, hexadecimal inválido ou menos de 32 bytes decodificados abortam o processo sem revelar o valor no log. Não há segredo no código.
 - [ ] As portas padrão são `7301` (`/mcp`) para o servidor MCP e `7300` (`/.well-known/agent-card.json` e `/a2a`) para o agente, parametrizáveis por variáveis de ambiente
 
 ### F02. Transporte Streamable HTTP Stateless e Contrato MCP Base
 - [ ] O servidor MCP sobe na porta `7301` em Streamable HTTP (`/mcp`), declara capabilities de `tools` e `resources` e responde sem manter sessão entre requisições
+- [ ] `server/discover` anuncia a revisão `2026-07-28` e as capabilities `tools` e `resources`. Uma versão sem suporte, igual no corpo e no header, recebe `-32022` com as versões solicitada e suportadas.
 - [ ] **[Validador 04]** Requisição sem `io.modelcontextprotocol/protocolVersion` no `_meta` recebe erro JSON-RPC `-32602` e HTTP `400`
 - [ ] **[Validador 05]** Requisição sem `io.modelcontextprotocol/clientCapabilities` no `_meta` recebe erro JSON-RPC `-32602` e HTTP `400`
 - [ ] **[Validador 06]** `tools/call` para tool inexistente (`voar_delorean`) é recusado por erro JSON-RPC `-32602` ou por `isError: true`
-- [ ] Requisição com header `MCP-Protocol-Version`, `Mcp-Method` ou `Mcp-Name` divergente do corpo JSON-RPC recebe erro JSON-RPC `-32020` e HTTP `400`
+- [ ] Com `_meta` válido, um header espelhado obrigatório ausente ou divergente resulta em `-32020` e HTTP `400`. Testar `Mcp-Name` em `tools/call` e `resources/read` e confirmar que `tools/list` funciona sem ele. `Origin` inválido recebe HTTP `403`.
 - [ ] Cada requisição recebida pelo servidor MCP é registrada no `stderr` contendo, no mínimo, método, `id` JSON-RPC e o valor de `traceparent` quando presente em `_meta`
 
 ### F03. Ferramentas de Consulta e Resource da Política de Uso
 - [ ] **[Validador 01]** `tools/list` retorna as três tools obrigatórias: `listar_salas`, `consultar_disponibilidade` e `reservar_sala`
-- [ ] **[Validador 02]** Toda tool retornada em `tools/list` possui `inputSchema` com `"type": "object"` válido
-- [ ] **[Validador 03]** `listar_salas` retorna `structuredContent` conforme o `outputSchema` declarado e o mesmo JSON serializado em bloco de texto (`json.loads(text) == structuredContent`)
-- [ ] **[Validador 07]** `resources/read` de `politica://uso` retorna o conteúdo de `dados/politica-de-uso.md` (contendo `2026-11-01`) com `mimeType: "text/markdown"`
+- [ ] **[Validador 02]** Cada tool declara `inputSchema.type` igual a `object`.
+- [ ] **[Validador 03]** `listar_salas` devolve `structuredContent` e o mesmo JSON em texto (`json.loads(text) == structuredContent`).
+- [ ] Os schemas de entrada são válidos e a lista das cinco salas corresponde ao catálogo e ao `outputSchema` declarado.
+- [ ] **[Validador 07]** O texto de `resources/read` de `politica://uso` contém `2026-11-01`.
+- [ ] `resources/list` anuncia `politica://uso`. A leitura dessa URI devolve `text/markdown` e texto integral idêntico a `dados/politica-de-uso.md`.
 - [ ] **[Validador 08]** `resources/read` de URI inexistente (`politica://inexistente`) retorna erro JSON-RPC `-32602` (nunca `contents` vazio)
 - [ ] **[Validador 10]** `consultar_disponibilidade` fora da janela `08:00`–`20:00` `-03:00` (ex.: `07:00`–`08:00`) devolve `isError: true` contendo exatamente `Fora da janela de uso: a politica permite reservas entre 08:00 e 20:00`
 - [ ] **[Validador 11]** `consultar_disponibilidade` com duração acima de 2 horas (ex.: `09:00`–`12:00`) devolve `isError: true` contendo exatamente `Duracao acima do limite: a politica permite no maximo 2 horas`
-- [ ] **[Validador 12]** `consultar_disponibilidade` com intervalo invertido ou vazio (ex.: `10:00`–`09:00`) devolve `isError: true` contendo exatamente `Intervalo invalido: fim deve ser posterior a inicio`
+- [ ] **[Validador 12]** `consultar_disponibilidade` com intervalo invertido (ex.: `10:00`–`09:00`) devolve `isError: true` contendo exatamente `Intervalo invalido: fim deve ser posterior a inicio`
 - [ ] `consultar_disponibilidade` para sala inexistente devolve `isError: true` contendo exatamente `Sala inexistente: <id informado>`, e permite consultas de datas no passado dentro da política
+- [ ] Um intervalo vazio (`fim == inicio`) recebe o mesmo erro de intervalo invertido.
 
 ### F04. Ferramenta de Reserva de Sala no Caminho Livre
 - [ ] **[Validador 09]** `reservar_sala` para sala inexistente (`sala-delorean`) devolve `isError: true` contendo exatamente `Sala inexistente: sala-delorean`
@@ -549,47 +582,67 @@ graph TD
 
 ### F05. Ciclo MRTR Stateless e Proteção Criptográfica de `requestState`
 - [ ] **[Validador 13]** Conflito em `reservar_sala` (`sala-garagem`, `14:00`–`15:00`) devolve `resultType: "input_required"` com exatamente uma entrada em `inputRequests` e `requestState` presente
-- [ ] **[Validador 14]** A entrada de `inputRequests` é `elicitation/create` com `mode: "form"`, `requestedSchema` plano na propriedade `sala` restringindo às alternativas ordenadas (`["sala-fusca", "sala-mirante"]`, no máximo 3, por capacidade crescente e `id` alfabético)
+- [ ] **[Validador 14]** O formulário declara `mode: "form"` e oferece `["sala-fusca", "sala-mirante"]` nessa ordem.
+- [ ] A entrada é `elicitation/create` com schema plano e `sala` obrigatória. Exercitar também a ordenação por capacidade e ID, limite de três e uma alternativa única (`enum` ou `const`).
 - [ ] **[Validador 15]** O mesmo conflito vindo de cliente com `clientCapabilities: {}` (sem `elicitation.form`) devolve erro JSON-RPC `-32021` com `data.requiredCapabilities` e HTTP `400`
-- [ ] **[Validador 16]** Retry com `inputResponses` (`action: "accept"`, `content: {"sala": "sala-garagem"}` na mesma chave de `inputRequests`) e `requestState` válido conclui a reserva devolvendo `resultType: "complete"`, sem `isError`, com `structuredContent.sala == "sala-garagem"`
+- [ ] Com alternativas, `{"elicitation":{}}` permite o formulário. Apenas modo URL recebe `-32021` com `data.requiredCapabilities` igual a `{"elicitation":{"form":{}}}`.
+- [ ] **[Validador 16]** Em um novo conflito na `sala-fusca` das 16h às 17h, aceitar `sala-garagem` com a chave e o token dessa rodada retorna `complete` sem erro e `structuredContent.sala == "sala-garagem"`.
 - [ ] **[Validador 17]** Retry com `requestState` adulterado (caracteres alterados) é rejeitado com erro JSON-RPC `-32602`
-- [ ] **[Validador 18]** Retry com argumentos adulterados (`sala`, `inicio`, `fim` ou `responsavel` divergentes do pedido original) não produz reserva com os valores adulterados (ou é rejeitado com erro, ou prevalecem os valores selados no `requestState`)
-- [ ] **[Validador 19]** Retry com `action: "decline"` (ou `"cancel"`) conclui sem reservar, retornando `resultType: "complete"`, sem `isError`, com `structuredContent.reservado == false` e `motivo` preenchido
+- [ ] Com a mesma chave, testar separadamente um token adulterado e outro expirado após o TTL configurado de 900 segundos. Ambos devem receber `-32602` sem gravar reserva. Confirmar a ausência de efeitos por `consultar_disponibilidade`.
+- [ ] **[Validador 18]** Diante de argumentos adulterados, o validador aceita um erro JSON-RPC ou o início original às 09h e o responsável `Doc`.
+- [ ] Confirmar a rejeição com `-32602` sem gravação ou o uso dos valores selados. Se a reserva for criada, conferir `sala-fusca`, 09h–10h e `Doc` na resposta e na agenda. Não aceitar `-32603` nem uma reserva indevida em `sala-mirante` das 13h às 14h.
+- [ ] **[Validador 19]** `action: "decline"` retorna `complete` sem erro e `reservado: false`.
+- [ ] Tanto `decline` quanto `cancel` retornam `motivo` preenchido sem criar reserva.
 - [ ] **[Validador 20]** Conflito sem nenhuma alternativa disponível (ex.: `sala-mirante` já ocupada no intervalo) devolve `isError: true` contendo exatamente `Sem alternativas disponiveis no intervalo`
-- [ ] Um retry com `requestState` válido (TTL entre 5 e 30 minutos) conclui a reserva mesmo após o processo `servidor-mcp` ser encerrado e reiniciado entre o `input_required` e o retry
+- [ ] Com a mesma chave e identidade, o MCP reiniciado aceita o token ainda válido e confirma a alternativa escolhida se continuar livre. Consultar a agenda para confirmar a gravação.
+- [ ] Se outra reserva ocupar a alternativa antes da retomada, o MCP preserva a reserva existente e não grava outra. Conferir o desfecho da Task em F08.
 
 ### F06. Agente como Host MCP e Propagação de `traceparent`
 - [ ] O agente comunica-se com `servidor-mcp` exclusivamente via HTTP (`/mcp`), sem importar módulos internos do servidor
-- [ ] O `stderr` do servidor MCP registra um `tools/list` emitido pelo agente antes do primeiro `tools/call`
+- [ ] Em execução isolada, iniciar o agente e enviar o primeiro pedido A2A para sala ocupada com `trace-id` exclusivo. Conferir no `stderr` do MCP as chamadas `tools/list` e `resources/read` antes do primeiro `tools/call` do agente.
 - [ ] O agente lê o resource `politica://uso` e extrai a versão `2026-11-01` da primeira linha
-- [ ] Todos os requests MCP do agente enviam `_meta` completo (incluindo `io.modelcontextprotocol/protocolVersion: "2026-07-28"` e `io.modelcontextprotocol/clientCapabilities: {"elicitation": {"form": {}}}`) e headers espelhados válidos (`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`)
-- [ ] O `stderr` do servidor MCP registra o mesmo `trace-id` do header `traceparent` enviado pelo cliente A2A em todos os requests MCP daquela Task
+- [ ] Todos os requests MCP do agente enviam `_meta` completo (incluindo `io.modelcontextprotocol/protocolVersion: "2026-07-28"` e `io.modelcontextprotocol/clientCapabilities: {"elicitation": {"form": {}}}`) e headers espelhados válidos (`MCP-Protocol-Version`, `Mcp-Method` e, quando aplicável, `Mcp-Name`)
+- [ ] Na mesma execução, retomar sem reenviar `traceparent`. O `trace-id` original aparece no `stderr` em todas as chamadas MCP da Task, incluindo o retry. Comparar os IDs JSON-RPC das duas rodadas.
 - [ ] O cliente MCP expõe `input_required` cru sem responder automaticamente via callback e gera um `id` JSON-RPC estritamente diferente do request inicial em cada retry
 
 ### F07. Agente como Servidor A2A v1.0 e Máquina de Estados de Tasks
 - [ ] **[Validador 21]** `GET /.well-known/agent-card.json` responde HTTP `200` com JSON válido
-- [ ] **[Validador 22]** O Agent Card declara `supportedInterfaces` contendo interface `protocolBinding: "JSONRPC"`, `url` preenchida e `protocolVersion: "1.0"`
+- [ ] **[Validador 22]** O card declara interface JSON-RPC, URL preenchida e versão iniciada por `1.0`.
+- [ ] A mesma entrada de `supportedInterfaces` declara `protocolBinding: "JSONRPC"`, a URL do endpoint `/a2a` e `protocolVersion: "1.0"`.
 - [ ] **[Validador 23]** O Agent Card declara a skill com `id: "reservar-sala"`
-- [ ] **[Validador 24]** `SendMessage` pedindo sala livre (`sala-porao`, `09:00`–`10:00`, `Doc`) conclui a Task em `TASK_STATE_COMPLETED`, transitando por `TASK_STATE_SUBMITTED` e `TASK_STATE_WORKING`
-- [ ] **[Validador 25]** O artifact retornado tem `name: "reserva"` e conteúdo JSON com a reserva criada (`sala: "sala-porao"`) e `politica: "2026-11-01"` lida do resource
-- [ ] **[Validador 26]** `GetTask` devolve `id`, `contextId`, estado corrente (`TASK_STATE_COMPLETED`) e os artifacts da Task
-- [ ] **[Validador 31]** `SendMessage` referenciando uma Task em estado terminal (`COMPLETED`, `CANCELED` ou `FAILED`) é recusado com erro JSON-RPC
-- [ ] **[Validador 35]** `SendMessage` pedindo sala inexistente (`sala-delorean`) termina a Task em `TASK_STATE_FAILED` com `Sala inexistente: sala-delorean` visível em `status.message` e no histórico
+- [ ] **[Validador 24]** `SendMessage` para `sala-porao`, 09h–10h, `Doc`, resulta em `TASK_STATE_COMPLETED`.
+- [ ] Verificar as transições internas `SUBMITTED` → `WORKING` antes da pausa ou conclusão.
+- [ ] **[Validador 25]** O artifact `reserva` informa `sala-porao` e `politica: "2026-11-01"`.
+- [ ] Verificar que a versão usada no artifact vem da leitura de `politica://uso` por F06.
+- [ ] **[Validador 26]** `GetTask` retorna o mesmo `id`, um `contextId` preenchido e estado `TASK_STATE_COMPLETED`.
+- [ ] Com `A2A-Version: 1.0`, conferir a Task em `result.task` na resposta de `SendMessage` e em `result` na de `GetTask`. A consulta mantém `id`, `contextId` e, na conclusão, o mesmo artifact com o ID da reserva. Repetir sem o header para validar a compatibilidade com o starter.
+- [ ] Versão explícita sem suporte recebe `-32009`. Task desconhecida recebe `-32001` em ambos os métodos.
+- [ ] **[Validador 31]** `SendMessage` contra a Task concluída recebe erro JSON-RPC.
+- [ ] Repetir para `CANCELED` e `FAILED` e conferir que estado e histórico das Tasks terminais permanecem inalterados.
+- [ ] **[Validador 35]** `sala-delorean` resulta em `TASK_STATE_FAILED` com `Sala inexistente: sala-delorean` em `status.message`.
+- [ ] `GetTask` confirma a mensagem exata da tool no histórico da Task com falha.
+- [ ] Simular indisponibilidade, HTTP 5xx e timeout do MCP na chamada inicial e na retomada. Antes dos 30 segundos do cliente, a Task deve estar em `FAILED`, consultável por `GetTask`, sem segredo exposto, pausa pendente ou repetição automática da escrita.
 
 ### F08. A Ponte: Costura MRTR com `TASK_STATE_INPUT_REQUIRED`
 - [ ] **[Validador 27]** `SendMessage` pedindo sala ocupada (`sala-garagem`, `14:00`–`15:00`, `Marty`) pausa a Task em `TASK_STATE_INPUT_REQUIRED`
-- [ ] **[Validador 28]** A mensagem da Task pausada contém exatamente `alternativas: sala-fusca, sala-mirante` na ordem do `enum` da elicitation, sem prefixo ou saudação
-- [ ] **[Validador 29]** Continuação com escolha fora do `enum` (`escolha=sala-aquario`) mantém a Task em `TASK_STATE_INPUT_REQUIRED` repetindo as alternativas válidas
-- [ ] **[Validador 30]** Continuação com `escolha=sala-fusca` conclui a Task em `TASK_STATE_COMPLETED` com o artifact `reserva` apontando para `sala-fusca`
-- [ ] **[Validador 32]** Continuação com `escolha=recusar` envia `action: "decline"` no retry MCP e termina a Task em `TASK_STATE_CANCELED`
-- [ ] **[Validador 33]** Duas Tasks pausadas simultaneamente (`sala-fusca` `16:00`–`17:00` e `sala-garagem` `14:00`–`15:00`) concluem ambas em `TASK_STATE_COMPLETED` com IDs de reserva e horários distintos, sem trocar `requestState`
-- [ ] **[Validador 34]** Nenhuma resposta A2A (Agent Card, `SendMessage`, `GetTask`, `status`, `history` ou `artifacts`) contém ou expõe o `requestState`
+- [ ] **[Validador 28]** A mensagem contém `alternativas: sala-fusca, sala-mirante`.
+- [ ] **[Validador 29]** `escolha=sala-aquario` mantém a Task em `TASK_STATE_INPUT_REQUIRED`.
+- [ ] Comparar o texto integral antes e depois da escolha inválida com `alternativas: sala-fusca, sala-mirante`, sem prefixo ou sufixo. Verificar que não houve nova chamada MCP e que o token permanece disponível para a escolha válida.
+- [ ] **[Validador 30]** Continuação com `escolha=sala-fusca` conclui a Task em `TASK_STATE_COMPLETED` com `sala-fusca` no primeiro artifact.
+- [ ] **[Validador 32]** `escolha=recusar` termina a Task em `TASK_STATE_CANCELED`.
+- [ ] Conferir o envio de `action: "decline"` ao MCP e a ausência de uma nova reserva.
+- [ ] **[Validador 33]** As duas Tasks passam por `INPUT_REQUIRED` e `COMPLETED` com IDs de reserva e horários de início distintos.
+- [ ] Conferir por Task, na continuação e em `GetTask`, que A (Fusca, Lorraine) reservou Mirante das 16h às 17h e B (Garagem, George) reservou Mirante das 14h às 15h em 03/11/2026. Conferir IDs de Task e reserva, sala, responsável, início e fim. Trocar os artifacts entre A e B deve falhar no teste.
+- [ ] **[Validador 34]** O prefixo de 40 caracteres do token da verificação 13 não aparece nas respostas dos POSTs A2A coletadas antes da verificação 34.
+- [ ] Com um cliente MCP simulado, usar tokens sintéticos distintos por Task. Procurar a chave `requestState` e os valores dos tokens em todo o JSON público do card, `SendMessage`, `GetTask` e erros, incluindo `status`, `history` e `artifacts`. Qualquer ocorrência reprova o teste.
 - [ ] **[Validador 36]** O agente é determinístico: enviar o mesmo pedido em conflito duas vezes produz mensagens de pausa idênticas byte a byte começando com `alternativas:`
+- [ ] Com a agenda inicial, pausar um pedido da Garagem das 14h às 15h de 03/11/2026, ocupar Fusca no mesmo intervalo por outro pedido e então escolher Fusca na Task original. Em erro da tool, conferir `FAILED`, mensagem e descarte da pausa. Se houver nova elicitação, conferir a mesma Task pausada apenas com Mirante, substituição do estado privado e uso da nova chave e token na próxima escolha. Nenhuma troca automática de sala é permitida.
+- [ ] Na retomada com token expirado, confirmar `-32602` no MCP, `FAILED` no A2A, descarte da pausa e ausência de nova reserva ou vazamento.
 
 ### F09. Conformidade End-to-End e Documentação de Entrega
 - [ ] `python3 validador/validar.py --agente http://localhost:7300 --mcp http://localhost:7301` (executado com Python 3.10+ e os dois processos recém-iniciados) passa nas 36 verificações (`36 passaram, 0 falharam`) com código de saída `0`
-- [ ] Os 13 passos do Fluxo do Avaliador passam em um clone limpo seguindo apenas o `README.md`, incluindo conferência do `tools/list`, `traceparent` e novo `id` de retry no `stderr` e conclusão de retry após reinicialização do `servidor-mcp`
-- [ ] `dados/`, `validador/` e `exemplos/` permanecem sem qualquer alteração (`git diff` limpo nesses diretórios)
+- [ ] Executar os 13 passos em clone limpo conforme F09, restaurando a agenda antes dos passos 7 e 9 e reiniciando apenas o MCP entre as rodadas do passo 12. Conferir logs e resultados dos testes complementares da seção 9.
+- [ ] O link público do fork permite clonar a `main` com a entrega completa. A estrutura original está preservada e a comparação com o commit do starter e a inspeção da árvore de trabalho de F09 não apontam alterações em `dados/`, `validador/` ou `exemplos/`.
 - [ ] `README.md` contém as quatro seções obrigatórias (Como rodar, Onde a ponte acontece, Decisões técnicas e Saída do validador com o bloco de saída 36/36) e nenhum valor real de `REQUEST_STATE_SECRET`
 
 ### Cross-Feature Integration
@@ -599,5 +652,5 @@ graph TD
 - [ ] **F01 + F02 + F04 → F05:** Quando `reservar_sala` (F04) detecta conflito, F05 consulta `clientCapabilities` fornecidas por F02, calcula alternativas sobre o catálogo/reservas de F01 e protege `requestState` com `REQUEST_STATE_SECRET` de F01, persistindo a reserva escolhida via F04 no retry
 - [ ] **F01 + F03 + F05 → F06:** O agente host MCP (F06) conecta na `MCP_URL` de F01 via HTTP, executa `tools/list` e `resources/read` (`politica://uso`) servidos por F03 antes do primeiro `tools/call`, e consome tanto `complete` quanto `input_required`/retry de F05
 - [ ] **F01 + F06 → F07:** O servidor A2A na porta `7300` (F07, configurada em F01) aciona o cliente MCP (F06) propagando `traceparent` em `SendMessage`, gera o artifact `reserva` com a versão `politica` lida de `politica://uso` por F06 e converte `isError: true` de F06 em `TASK_STATE_FAILED`
-- [ ] **F06 + F07 → F08:** A ponte (F08) intercepta o `input_required` cru de F06, pausa a Task na máquina de estados de F07 com `alternativas: ...` sem vazar `requestState`, e na continuação via `SendMessage` (F07) dispara o retry com novo `id` JSON-RPC em F06 concluindo a Task em `TASK_STATE_COMPLETED` ou `TASK_STATE_CANCELED`
-- [ ] **F05 + F08 → F09:** A documentação final e a suíte de conformidade (F09) comprovam o funcionamento conjunto da proteção/resiliência pós-restart do `requestState` (F05) com a ponte completa A2A ↔ MCP (F08) nas 36 verificações automatizadas e nos testes manuais
+- [ ] **F06 + F07 → F08** — A ponte preserva a identidade da Task e a opacidade do token em cada rodada. O retry usa ID novo e trata confirmação, recusa, nova pausa ou falha segundo F08.
+- [ ] **F05 + F08 → F09** — Em teste complementar pelo A2A, pausar uma Task, reiniciar apenas o MCP com a mesma chave, retomar antes da expiração e confirmar por `GetTask` o artifact da alternativa escolhida.
