@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-31T01:21:13Z",
+  "updatedAt": "2026-12-31T02:42:40Z",
   "features": [
     {
       "id": "F01",
@@ -91,8 +91,8 @@
       "status": "todo",
       "wave": 9,
       "priority": 1,
-      "specPath": "",
-      "updatedAt": "2026-12-28T21:47:49Z",
+      "specPath": "docs/F09-conformidade-e-documentacao/",
+      "updatedAt": "2026-12-31T02:42:40Z",
       "note": ""
     }
   ],
