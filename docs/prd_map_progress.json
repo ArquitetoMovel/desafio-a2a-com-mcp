@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-31T00:58:11Z",
+  "updatedAt": "2026-12-31T01:21:13Z",
   "features": [
     {
       "id": "F01",
@@ -78,11 +78,11 @@
     {
       "id": "F08",
       "name": "A Ponte: Costura MRTR com `TASK_STATE_INPUT_REQUIRED`",
-      "status": "todo",
+      "status": "done",
       "wave": 8,
       "priority": 1,
       "specPath": "docs/F08-ponte-a2a-mcp/",
-      "updatedAt": "2026-12-31T00:58:11Z",
+      "updatedAt": "2026-12-31T01:21:13Z",
       "note": ""
     },
     {
@@ -131,6 +131,11 @@
       "id": "D07",
       "title": "Servidor A2A e Tasks em memória",
       "decision": "O agente usa Starlette e Uvicorn com uma instância de Tarefas por processo. SendMessage devolve result.task e GetTask devolve result. A ausência de A2A-Version é tolerada para o starter. A pausa de F06 fica em memória por taskId, fora da representação pública."
+    },
+    {
+      "id": "D08",
+      "title": "Entrada textual da ponte",
+      "decision": "Corpo JSON que não possa ser codificado em UTF-8 recebe -32700 e HTTP 400 antes de tocar na Task, preservando a pausa. A Task mantém o traceparent da primeira rodada em todas as chamadas MCP."
     }
   ],
   "notes": ""
