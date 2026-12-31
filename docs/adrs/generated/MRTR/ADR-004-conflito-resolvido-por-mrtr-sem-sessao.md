@@ -9,7 +9,7 @@
 
 **Used by:**
 
-- [ADR-005: Proteção AEAD do requestState pelo SDK](./needs-input/ADR-005-protecao-aead-do-request-state-pelo-sdk.md)
+- [ADR-005: Proteção AEAD do requestState pelo SDK](./ADR-005-protecao-aead-do-request-state-pelo-sdk.md)
 - [ADR-006: Cliente MCP explícito, sem callback de elicitação](../HOST/ADR-006-cliente-mcp-explicito-sem-callback-de-elicitacao.md)
 - [ADR-009: Pausa MRTR traduzida em Task com estado privado](../A2A/ADR-009-pausa-mrtr-como-task-com-estado-privado.md)
 

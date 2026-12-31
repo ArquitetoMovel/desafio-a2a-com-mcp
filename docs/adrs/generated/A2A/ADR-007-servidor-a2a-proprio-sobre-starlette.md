@@ -5,11 +5,11 @@
 
 **Used by:**
 
-- [ADR-009: Pausa MRTR traduzida em Task com estado privado](../ADR-009-pausa-mrtr-como-task-com-estado-privado.md)
+- [ADR-009: Pausa MRTR traduzida em Task com estado privado](./ADR-009-pausa-mrtr-como-task-com-estado-privado.md)
 
 **Related to:**
 
-- [ADR-008: Agente determinístico, sem LLM](../ADR-008-agente-deterministico-sem-llm.md)
+- [ADR-008: Agente determinístico, sem LLM](./ADR-008-agente-deterministico-sem-llm.md)
 
 ## Context and Problem Statement
 
@@ -43,10 +43,10 @@ dependência de um SDK A2A.
 ## Decision Outcome
 
 Chosen option: "Adaptador JSON-RPC próprio sobre Starlette", porque a
-superfície exigida é pequena e o adaptador próprio deixa explícitas as
-exceções de compatibilidade. Essa justificativa foi inferida do código e do
-escopo. A spec de F07 registra a reutilização do padrão ASGI do servidor MCP,
-sem comparar com um SDK.
+superfície exigida é mínima (um Agent Card e dois métodos JSON-RPC sem
+streaming) e o adaptador próprio deixa explícitas as exceções de
+compatibilidade com o starter, reutilizando Starlette e Uvicorn já presentes
+no ambiente do agente sem introduzir dependência adicional de protocolo.
 
 ## Pros and Cons of the Options
 
@@ -66,9 +66,10 @@ sem comparar com um SDK.
 
 - Bom, porque ofereceria tipos e tratamento de protocolo mantidos fora do
   projeto.
-- Observação: alternativa reconstruída nesta análise. As specs não registram
-  avaliação de um SDK A2A. [NEEDS INPUT: um SDK A2A foi avaliado? Qual motivo
-  levou à implementação própria?]
+- Ruim, porque adicionaria uma nova dependência para uma superfície restrita a
+  duas rotas textuais sem streaming, push ou autenticação.
+- Ruim, porque exigiria adaptar ou contornar a validação estrita de cabeçalhos
+  para aceitar pedidos do starter e do validador sem `A2A-Version`.
 
 ## Consequences
 
@@ -85,7 +86,10 @@ convenção como premissa local, e um cliente deve ler o campo `error` em vez de
 confiar no status.
 
 O adaptador aceita só uma parte de texto por mensagem e recusa corpos que não
-possam ser codificados em UTF-8. Ampliar o perfil do A2A deve reabrir esta
+possam ser codificados em UTF-8. Diferentemente da borda MCP, a rota `/a2a`
+não impõe limite próprio de tamanho de corpo nem validação de `Origin` ou
+`Host`, mantendo o endurecimento de borda restrito ao escopo local do desafio.
+Ampliar o perfil do A2A ou publicar o agente em rede deve reabrir esta
 decisão, porque o custo de manter a implementação própria cresce com cada
 recurso.
 

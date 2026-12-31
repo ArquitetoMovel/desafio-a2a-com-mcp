@@ -7,6 +7,7 @@
 
 - [ADR-003: Estado em memória por processo, sem banco de dados](../DOMINIO/ADR-003-estado-em-memoria-por-processo-sem-banco.md)
 - [ADR-006: Cliente MCP explícito, sem callback de elicitação](../HOST/ADR-006-cliente-mcp-explicito-sem-callback-de-elicitacao.md)
+- [ADR-008: Agente determinístico, sem LLM](../A2A/ADR-008-agente-deterministico-sem-llm.md)
 
 ## Context and Problem Statement
 

@@ -7,11 +7,13 @@
 
 - [ADR-004: Conflito de sala resolvido por MRTR sem sessão](../MRTR/ADR-004-conflito-resolvido-por-mrtr-sem-sessao.md)
 - [ADR-006: Cliente MCP explícito, sem callback de elicitação](../HOST/ADR-006-cliente-mcp-explicito-sem-callback-de-elicitacao.md)
-- [ADR-007: Servidor A2A próprio sobre Starlette](./needs-input/ADR-007-servidor-a2a-proprio-sobre-starlette.md)
+- [ADR-007: Servidor A2A próprio sobre Starlette](./ADR-007-servidor-a2a-proprio-sobre-starlette.md)
 
 **Related to:**
 
 - [ADR-003: Estado em memória por processo, sem banco de dados](../DOMINIO/ADR-003-estado-em-memoria-por-processo-sem-banco.md)
+- [ADR-005: Proteção AEAD do requestState pelo SDK](../MRTR/ADR-005-protecao-aead-do-request-state-pelo-sdk.md)
+- [ADR-008: Agente determinístico, sem LLM](./ADR-008-agente-deterministico-sem-llm.md)
 
 ## Context and Problem Statement
 

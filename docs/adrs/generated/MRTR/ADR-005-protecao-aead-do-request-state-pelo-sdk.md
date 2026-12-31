@@ -5,8 +5,12 @@
 
 **Depends on:**
 
-- [ADR-002: SDK MCP de baixo nível com validação ASGI na borda](../../TRANSPORTE/ADR-002-sdk-mcp-de-baixo-nivel-com-validacao-asgi-na-borda.md)
-- [ADR-004: Conflito de sala resolvido por MRTR sem sessão](../ADR-004-conflito-resolvido-por-mrtr-sem-sessao.md)
+- [ADR-002: SDK MCP de baixo nível com validação ASGI na borda](../TRANSPORTE/ADR-002-sdk-mcp-de-baixo-nivel-com-validacao-asgi-na-borda.md)
+- [ADR-004: Conflito de sala resolvido por MRTR sem sessão](./ADR-004-conflito-resolvido-por-mrtr-sem-sessao.md)
+
+**Related to:**
+
+- [ADR-009: Pausa MRTR traduzida em Task com estado privado](../A2A/ADR-009-pausa-mrtr-como-task-com-estado-privado.md)
 
 ## Context and Problem Statement
 
@@ -79,16 +83,20 @@ ausente, não for hexadecimal ou tiver menos de 32 bytes.
 O token sobrevive ao reinício enquanto a chave e a audiência forem iguais.
 Trocar a chave invalida as pausas ativas, porque o servidor configura uma
 única chave, embora o SDK aceite uma lista. O impacto é limitado ao TTL de 15
-minutos. [NEEDS INPUT: haverá rotação de `REQUEST_STATE_SECRET` sem
-interromper pausas ativas?]
+minutos. A rotação sem interrupção fica fora do escopo atual; caso passe a ser
+exigida, o caminho de evolução consiste em aceitar múltiplas chaves em
+`REQUEST_STATE_SECRET` e fornecê-las em ordem de precedência a
+`RequestStateSecurity(keys=...)`.
 
 O token não é de uso único. Em teste feito para este ADR, o mesmo
 `requestState` aceitou `sala-fusca` e depois `sala-mirante`, criando duas
 reservas. A revalidação da agenda só impede repetir a mesma sala. O agente
 descarta a pausa ao concluir a Task, portanto o caso exige um cliente que
 chame o MCP diretamente. O `MRTR.md` recomenda uso único para esse tipo de
-ação, e as specs não registram a omissão. [NEEDS INPUT: a reutilização do
-token dentro do TTL é um risco aceito ou deve ser corrigida?]
+ação, mas, no escopo atual sem autenticação de usuários e sem armazenamento
+compartilhado, a reutilização dentro do TTL por chamadas diretas ao MCP é um
+risco aceito e documentado. Adotar uso único no futuro exigirá registrar o
+consumo do token em armazenamento compartilhado até a expiração.
 
 Sem autenticação de usuários, o token não fica vinculado a uma identidade, e
 quem o possuir dentro do prazo pode usá-lo com os argumentos originais. Além

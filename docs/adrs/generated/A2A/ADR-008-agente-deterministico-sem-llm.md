@@ -5,7 +5,9 @@
 
 **Related to:**
 
-- [ADR-007: Servidor A2A próprio sobre Starlette](./needs-input/ADR-007-servidor-a2a-proprio-sobre-starlette.md)
+- [ADR-001: Dois processos HTTP com projetos uv independentes](../INFRA/ADR-001-dois-processos-http-com-projetos-uv-independentes.md)
+- [ADR-007: Servidor A2A próprio sobre Starlette](./ADR-007-servidor-a2a-proprio-sobre-starlette.md)
+- [ADR-009: Pausa MRTR traduzida em Task com estado privado](./ADR-009-pausa-mrtr-como-task-com-estado-privado.md)
 
 ## Context and Problem Statement
 

@@ -4,7 +4,7 @@
 **Category**: Technology  
 **Priority**: Must Document (Score: 125)  
 **Date Identified**: 2026-12-31  
-**Formal ADR**: [ADR-007](../../../generated/A2A/needs-input/ADR-007-servidor-a2a-proprio-sobre-starlette.md)
+**Formal ADR**: [ADR-007](../../../generated/A2A/ADR-007-servidor-a2a-proprio-sobre-starlette.md)
 
 ---
 

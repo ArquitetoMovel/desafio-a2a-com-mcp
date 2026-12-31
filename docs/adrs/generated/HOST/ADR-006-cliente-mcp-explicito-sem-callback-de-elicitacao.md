@@ -5,6 +5,7 @@
 
 **Depends on:**
 
+- [ADR-002: SDK MCP de baixo nível com validação ASGI na borda](../TRANSPORTE/ADR-002-sdk-mcp-de-baixo-nivel-com-validacao-asgi-na-borda.md)
 - [ADR-004: Conflito de sala resolvido por MRTR sem sessão](../MRTR/ADR-004-conflito-resolvido-por-mrtr-sem-sessao.md)
 
 **Used by:**
@@ -14,7 +15,6 @@
 **Related to:**
 
 - [ADR-001: Dois processos HTTP com projetos uv independentes](../INFRA/ADR-001-dois-processos-http-com-projetos-uv-independentes.md)
-- [ADR-002: SDK MCP de baixo nível com validação ASGI na borda](../TRANSPORTE/ADR-002-sdk-mcp-de-baixo-nivel-com-validacao-asgi-na-borda.md)
 
 ## Context and Problem Statement
 

@@ -4,7 +4,7 @@
 **Category**: Security  
 **Priority**: Must Document (Score: 110)  
 **Date Identified**: 2026-12-31  
-**Formal ADR**: [ADR-005](../../../generated/MRTR/needs-input/ADR-005-protecao-aead-do-request-state-pelo-sdk.md)
+**Formal ADR**: [ADR-005](../../../generated/MRTR/ADR-005-protecao-aead-do-request-state-pelo-sdk.md)
 
 ---
 
