@@ -3,7 +3,7 @@
   "version": "1.0",
   "lang": "pt-BR",
   "prdPath": "docs/PRD.md",
-  "updatedAt": "2026-12-31T02:42:40Z",
+  "updatedAt": "2026-12-31T11:34:15Z",
   "features": [
     {
       "id": "F01",
@@ -88,12 +88,12 @@
     {
       "id": "F09",
       "name": "Conformidade End-to-End e Documentação de Entrega",
-      "status": "todo",
+      "status": "done",
       "wave": 9,
       "priority": 1,
       "specPath": "docs/F09-conformidade-e-documentacao/",
-      "updatedAt": "2026-12-31T02:42:40Z",
-      "note": ""
+      "updatedAt": "2026-12-31T11:34:15Z",
+      "note": "TC01–11, AC01–04 e F05+F08→F09 aprovados em b292e66 (103/103 unittest, 36/36 validador e clone limpo local). Merge/push em main permanece etapa manual de publicação."
     }
   ],
   "decisions": [
@@ -136,6 +136,11 @@
       "id": "D08",
       "title": "Entrada textual da ponte",
       "decision": "Corpo JSON que não possa ser codificado em UTF-8 recebe -32700 e HTTP 400 antes de tocar na Task, preservando a pausa. A Task mantém o traceparent da primeira rodada em todas as chamadas MCP."
+    },
+    {
+      "id": "D09",
+      "title": "Conformidade end-to-end e entrega",
+      "decision": "Suíte automatizada em agente/tests/test_conformidade_e2e.py comprova validador 36/36, 13 passos, reinício isolado do MCP via A2A, integridade do starter, segurança estática e clone limpo local; README.md substitui o enunciado com as 4 seções obrigatórias e saída real 36/36 nas portas 7300/7301."
     }
   ],
   "notes": ""
