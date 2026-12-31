@@ -42,7 +42,6 @@ As versões de Starlette, Uvicorn, `anyio` e `httpx2` mudam conforme o Python se
 - **Limites documentados**: o agente traduz protocolo e o servidor decide regras de sala. O código segue essa divisão.
 - **Tecnologias documentadas e encontradas**: coincidem com os manifestos.
 - **Discrepâncias**:
-  - `AGENTS.md` ainda afirma que `servidor-mcp/` e `agente/` contêm apenas `.gitkeep` e que não há comandos nem testes. As duas aplicações estão implementadas.
   - `MRTR.md` recomenda uso único do token em ações desse tipo e rotação de chaves. O código não implementa nenhum dos dois, e as specs não registram o motivo. Ver ADR-005.
   - As specs não registram a avaliação de um SDK A2A. Ver ADR-007.
 
