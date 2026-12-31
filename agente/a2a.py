@@ -66,6 +66,21 @@ def _erro(rpc_id: str | int | None, codigo: int, mensagem: str) -> JSONResponse:
     )
 
 
+def _exigir_utf8(corpo: object) -> None:
+    # Surrogate isolado passa na leitura e quebra toda resposta que o ecoa.
+    # A pilha explícita evita um limite de aninhamento menor que o da leitura.
+    pendentes = [corpo]
+    while pendentes:
+        valor = pendentes.pop()
+        if isinstance(valor, str):
+            valor.encode()
+        elif isinstance(valor, dict):
+            pendentes.extend(valor)
+            pendentes.extend(valor.values())
+        elif isinstance(valor, list):
+            pendentes.extend(valor)
+
+
 async def _despachar(
     tarefas: Tarefas, metodo: str, params: object, traceparent: str | None
 ) -> dict:
@@ -93,6 +108,7 @@ def criar_app(config: ConfigAgente, tarefas: Tarefas) -> Starlette:
     async def rpc(request: Request) -> JSONResponse:
         try:
             pedido = await request.json()
+            _exigir_utf8(pedido)
         except (ValueError, RecursionError):
             return _erro(None, -32700, "JSON inválido.")
 
