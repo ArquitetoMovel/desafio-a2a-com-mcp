@@ -1,0 +1,147 @@
+{
+  "project": "A Ponte: Central de Salas (MCP + A2A)",
+  "version": "1.0",
+  "lang": "pt-BR",
+  "prdPath": "docs/PRD.md",
+  "updatedAt": "2026-12-31T11:34:15Z",
+  "features": [
+    {
+      "id": "F01",
+      "name": "Fundação do Projeto e Carga de Dados do Domínio",
+      "status": "done",
+      "wave": 1,
+      "priority": 1,
+      "specPath": "docs/F01-fundacao-e-dados/",
+      "updatedAt": "2026-12-30T01:57:19Z",
+      "note": ""
+    },
+    {
+      "id": "F02",
+      "name": "Transporte Streamable HTTP Stateless e Contrato MCP Base",
+      "status": "done",
+      "wave": 2,
+      "priority": 1,
+      "specPath": "docs/F02-transporte-mcp/",
+      "updatedAt": "2026-12-30T02:09:06Z",
+      "note": ""
+    },
+    {
+      "id": "F03",
+      "name": "Ferramentas de Consulta e Resource da Política de Uso",
+      "status": "done",
+      "wave": 3,
+      "priority": 1,
+      "specPath": "docs/F03-consultas-e-politica/",
+      "updatedAt": "2026-12-30T02:24:28Z",
+      "note": ""
+    },
+    {
+      "id": "F04",
+      "name": "Ferramenta de Reserva de Sala no Caminho Livre",
+      "status": "done",
+      "wave": 4,
+      "priority": 1,
+      "specPath": "docs/F04-reserva-caminho-livre/",
+      "updatedAt": "2026-12-30T03:15:08Z",
+      "note": ""
+    },
+    {
+      "id": "F05",
+      "name": "Ciclo MRTR Stateless e Proteção Criptográfica de `requestState`",
+      "status": "done",
+      "wave": 5,
+      "priority": 1,
+      "specPath": "docs/F05-mrtr-request-state/",
+      "updatedAt": "2026-12-30T04:21:31Z",
+      "note": ""
+    },
+    {
+      "id": "F06",
+      "name": "Agente como Host MCP e Propagação de `traceparent`",
+      "status": "done",
+      "wave": 6,
+      "priority": 1,
+      "specPath": "docs/F06-host-mcp/",
+      "updatedAt": "2026-12-30T12:39:00Z",
+      "note": "TC01–12 aprovados no host. Repetir AC02 e AC05 via HTTP A2A em F08 (TC14)."
+    },
+    {
+      "id": "F07",
+      "name": "Agente como Servidor A2A v1.0 e Máquina de Estados de Tasks",
+      "status": "done",
+      "wave": 7,
+      "priority": 1,
+      "specPath": "docs/F07-servidor-a2a/",
+      "updatedAt": "2026-12-30T22:44:16Z",
+      "note": "TC01–14 e AC01–16 aprovados em e48d3f2. Validador 36/36. F08 mantém aceite próprio da ponte MRTR."
+    },
+    {
+      "id": "F08",
+      "name": "A Ponte: Costura MRTR com `TASK_STATE_INPUT_REQUIRED`",
+      "status": "done",
+      "wave": 8,
+      "priority": 1,
+      "specPath": "docs/F08-ponte-a2a-mcp/",
+      "updatedAt": "2026-12-31T01:21:13Z",
+      "note": ""
+    },
+    {
+      "id": "F09",
+      "name": "Conformidade End-to-End e Documentação de Entrega",
+      "status": "done",
+      "wave": 9,
+      "priority": 1,
+      "specPath": "docs/F09-conformidade-e-documentacao/",
+      "updatedAt": "2026-12-31T11:34:15Z",
+      "note": "TC01–11, AC01–04 e F05+F08→F09 aprovados em b292e66 (103/103 unittest, 36/36 validador e clone limpo local). Merge/push em main permanece etapa manual de publicação."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D01",
+      "title": "Stack de implementação",
+      "decision": "Python 3.10+ (gerenciado via uv com versões travadas em pyproject.toml) utilizando o SDK oficial mcp v2 (revisão 2026-07-28) para servidor-mcp/ e agente/, sem dependências de LLM"
+    },
+    {
+      "id": "D02",
+      "title": "Proteção e TTL do requestState",
+      "decision": "Token requestState selado via utilitário nativo do SDK mcp v2 (HMAC/AEAD) com chave vinda exclusivamente de REQUEST_STATE_SECRET (>= 32 bytes) e TTL padrão de 15 minutos (dentro da faixa obrigatória de 5 a 30 minutos)"
+    },
+    {
+      "id": "D03",
+      "title": "Ambientes e testes",
+      "decision": "Cada processo usa um projeto uv independente com mcp==2.0.0, uv.lock e testes unittest. O servidor resolve dados/ pela localização do módulo."
+    },
+    {
+      "id": "D04",
+      "title": "Transporte MCP",
+      "decision": "O Server do SDK usa Streamable HTTP stateless com JSON e pré-validação ASGI dos metadados e espelhos antes da seleção de transporte."
+    },
+    {
+      "id": "D05",
+      "title": "MRTR e proteção de requestState",
+      "decision": "RequestStateBoundary do SDK mcp==2.0.0 anexado em Server.middleware com RequestStateSecurity(keys=[config.chave], ttl=900.0, audience='central-de-salas'), AES-256-GCM + HKDF-SHA256 e validação fail-closed antes de on_call_tool."
+    },
+    {
+      "id": "D06",
+      "title": "Host MCP do agente",
+      "decision": "HostMCP usa mcp.types e POST JSON via httpx2. Cada envio tem prazo total de 20 s. A pausa privada preserva a política lida, os argumentos, a chave, o token opaco, as alternativas e o traceparent para retomada explícita."
+    },
+    {
+      "id": "D07",
+      "title": "Servidor A2A e Tasks em memória",
+      "decision": "O agente usa Starlette e Uvicorn com uma instância de Tarefas por processo. SendMessage devolve result.task e GetTask devolve result. A ausência de A2A-Version é tolerada para o starter. A pausa de F06 fica em memória por taskId, fora da representação pública."
+    },
+    {
+      "id": "D08",
+      "title": "Entrada textual da ponte",
+      "decision": "Corpo JSON que não possa ser codificado em UTF-8 recebe -32700 e HTTP 400 antes de tocar na Task, preservando a pausa. A Task mantém o traceparent da primeira rodada em todas as chamadas MCP."
+    },
+    {
+      "id": "D09",
+      "title": "Conformidade end-to-end e entrega",
+      "decision": "Suíte automatizada em agente/tests/test_conformidade_e2e.py comprova validador 36/36, 13 passos, reinício isolado do MCP via A2A, integridade do starter, segurança estática e clone limpo local; README.md substitui o enunciado com as 4 seções obrigatórias e saída real 36/36 nas portas 7300/7301."
+    }
+  ],
+  "notes": ""
+}

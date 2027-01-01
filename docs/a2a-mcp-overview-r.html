@@ -1,0 +1,3376 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content =
+        localStorage.getItem("color-scheme") ?? "light dark";
+    } catch {}
+  </script>
+  <title>A Ponte — Central de Salas (MCP + A2A) | Visão Interativa</title>
+  <style>
+    /* ============================================================
+       Design Tokens & Color Scheme (Modern Web Guidance)
+       ============================================================ */
+    :root {
+      color-scheme: light dark;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+      --bg: light-dark(#f8fafc, #0b1120);
+      --bg-elevated: light-dark(#ffffff, #111827);
+      --bg-subtle: light-dark(#f1f5f9, #1e293b);
+      --bg-code: light-dark(#0f172a, #060b16);
+      --ink: light-dark(#0f172a, #f1f5f9);
+      --ink-muted: light-dark(#475569, #94a3b8);
+      --ink-code: #e2e8f0;
+      --border: light-dark(#e2e8f0, #1f2d42);
+      --border-strong: light-dark(#cbd5e1, #334155);
+
+      --a2a: light-dark(#2563eb, #60a5fa);
+      --a2a-soft: light-dark(#eff6ff, #172554);
+      --mcp: light-dark(#0d9488, #2dd4bf);
+      --mcp-soft: light-dark(#f0fdfa, #042f2e);
+      --mrtr: light-dark(#d97706, #fbbf24);
+      --mrtr-soft: light-dark(#fffbeb, #451a03);
+      --sec: light-dark(#7c3aed, #a78bfa);
+      --sec-soft: light-dark(#f5f3ff, #2e1065);
+      --err: light-dark(#dc2626, #f87171);
+      --err-soft: light-dark(#fef2f2, #450a0a);
+      --ok: light-dark(#16a34a, #4ade80);
+      --ok-soft: light-dark(#f0fdf4, #052e16);
+
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: light-dark(0 1px 3px rgb(15 23 42 / 0.06), 0 1px 3px rgb(0 0 0 / 0.35));
+      --shadow-md: light-dark(0 8px 24px rgb(15 23 42 / 0.08), 0 8px 24px rgb(0 0 0 / 0.45));
+      --sidebar-w: 260px;
+      --header-h: 58px;
+
+      &:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+      &:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
+    }
+
+    /* Non-color icon branching for theme toggle */
+    .theme-icon-light, .theme-icon-dark { display: none; }
+    @media (prefers-color-scheme: light) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) .theme-icon-dark { display: inline-flex; }
+      :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-light { display: inline-flex; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-light { display: inline-flex; }
+      :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-dark { display: inline-flex; }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--header-h) + 1.25rem);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Skip link */
+    .skip-link {
+      position: absolute;
+      inset-block-start: -100px;
+      inset-inline-start: 1rem;
+      background: var(--a2a);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius-sm);
+      z-index: 1000;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .skip-link:focus { inset-block-start: 0.75rem; }
+
+    /* Scroll progress indicator */
+    #progress {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      block-size: 3px;
+      background: linear-gradient(90deg, var(--a2a), var(--mcp), var(--mrtr));
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      z-index: 900;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        @keyframes grow-progress {
+          from { transform: scaleX(0); }
+          to { transform: scaleX(1); }
+        }
+        #progress {
+          animation: grow-progress auto linear;
+          animation-timeline: scroll();
+        }
+      }
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 500;
+      block-size: var(--header-h);
+      background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-block-end: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-inline: 1.25rem;
+      gap: 1rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 0.98rem;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .brand-mark {
+      inline-size: 30px;
+      block-size: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--a2a), var(--mcp));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+    .brand-sub {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      display: none;
+    }
+    @media (min-width: 720px) { .brand-sub { display: inline; } }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .pill-status {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.42rem 0.75rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--bg-subtle); }
+    .icon-btn:focus-visible, button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--a2a);
+      outline-offset: 2px;
+    }
+
+    .menu-toggle { display: inline-flex; }
+    @media (min-width: 1080px) { .menu-toggle { display: none; } }
+
+    /* Shell Layout */
+    .shell {
+      display: grid;
+      grid-template-columns: 1fr;
+      max-inline-size: 1480px;
+      margin-inline: auto;
+    }
+    @media (min-width: 1080px) {
+      .shell { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
+    }
+
+    /* Sidebar Scrollspy Nav */
+    .sidebar {
+      position: sticky;
+      inset-block-start: var(--header-h);
+      block-size: calc(100dvh - var(--header-h));
+      overflow-y: auto;
+      padding: 1.25rem 0.9rem;
+      border-inline-end: 1px solid var(--border);
+      background: var(--bg);
+      display: none;
+    }
+    .sidebar.open {
+      display: block;
+      position: fixed;
+      inset-block-start: var(--header-h);
+      inset-inline-start: 0;
+      inline-size: min(85vw, 290px);
+      z-index: 450;
+      box-shadow: var(--shadow-md);
+    }
+    @media (min-width: 1080px) {
+      .sidebar { display: block; }
+    }
+
+    .nav-group-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      font-weight: 700;
+      padding: 0.5rem 0.75rem 0.35rem;
+      margin: 0;
+    }
+    .toc {
+      display: flex;
+      flex-direction: column;
+      gap: 0.18rem;
+      scroll-target-group: auto;
+    }
+    .toc a {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.48rem 0.75rem;
+      border-radius: var(--radius-sm);
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-size: 0.87rem;
+      font-weight: 500;
+      border-inline-start: 3px solid transparent;
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+    }
+    .toc a:is(:target-current, .target-current) {
+      background: var(--a2a-soft);
+      color: var(--a2a);
+      border-inline-start-color: var(--a2a);
+      font-weight: 700;
+    }
+    .toc-num {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      opacity: 0.75;
+      min-inline-size: 1.5ch;
+    }
+
+    .sidebar-meta {
+      margin-block-start: 1.5rem;
+      padding: 0.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+    .sidebar-meta strong { color: var(--ink); }
+    .sidebar-meta dl { margin: 0.4rem 0 0; display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.6rem; }
+    .sidebar-meta dt { font-family: var(--font-mono); color: var(--ink); font-weight: 600; }
+    .sidebar-meta dd { margin: 0; }
+
+    /* Main Content */
+    main {
+      padding: 1.5rem clamp(1rem, 3vw, 2.75rem) 4rem;
+      min-inline-size: 0;
+    }
+
+    section.doc-section {
+      padding-block: 2.25rem;
+      border-block-end: 1px solid var(--border);
+    }
+    section.doc-section:first-child { padding-block-start: 0.5rem; }
+    section.doc-section:last-of-type { border-block-end: none; }
+
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--a2a);
+      margin-block-end: 0.4rem;
+    }
+    h1 {
+      margin: 0 0 0.75rem;
+      font-size: clamp(1.85rem, 3.6vw, 2.65rem);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+    h2 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    h3 {
+      margin: 1.35rem 0 0.5rem;
+      font-size: 1.08rem;
+      line-height: 1.35;
+    }
+    p.lead {
+      font-size: 1.04rem;
+      color: var(--ink-muted);
+      max-inline-size: 76ch;
+      margin: 0 0 1.35rem;
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      padding: 0.12rem 0.35rem;
+      border-radius: 5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 0.82rem;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.16rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-a2a { background: var(--a2a-soft); color: var(--a2a); border-color: color-mix(in srgb, var(--a2a) 30%, transparent); }
+    .badge-mcp { background: var(--mcp-soft); color: var(--mcp); border-color: color-mix(in srgb, var(--mcp) 30%, transparent); }
+    .badge-mrtr { background: var(--mrtr-soft); color: var(--mrtr); border-color: color-mix(in srgb, var(--mrtr) 30%, transparent); }
+    .badge-sec { background: var(--sec-soft); color: var(--sec); border-color: color-mix(in srgb, var(--sec) 30%, transparent); }
+    .badge-err { background: var(--err-soft); color: var(--err); border-color: color-mix(in srgb, var(--err) 30%, transparent); }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+    .badge-neutral { background: var(--bg-subtle); color: var(--ink-muted); border-color: var(--border); }
+
+    /* Cards & Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.85rem;
+      margin-block: 1.25rem 1.75rem;
+    }
+    .kpi-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      box-shadow: var(--shadow);
+    }
+    .kpi-val {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-family: var(--font-mono);
+      line-height: 1.15;
+    }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      margin-block-start: 0.25rem;
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.2rem;
+      box-shadow: var(--shadow);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      gap: 1rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 1rem;
+    }
+
+    /* Room Schedule Visual */
+    .schedule-grid {
+      display: grid;
+      gap: 0.6rem;
+      margin-block-start: 0.85rem;
+    }
+    .room-row {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0.7rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 640px) {
+      .room-row { grid-template-columns: 1fr; }
+    }
+    .room-info { display: flex; flex-direction: column; gap: 0.15rem; }
+    .room-name { font-weight: 700; font-size: 0.88rem; }
+    .room-meta { font-size: 0.74rem; color: var(--ink-muted); font-family: var(--font-mono); }
+    .timeline-track {
+      position: relative;
+      block-size: 32px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background-image: repeating-linear-gradient(
+        to right,
+        transparent,
+        transparent calc(100% / 12 - 1px),
+        var(--border) calc(100% / 12 - 1px),
+        var(--border) calc(100% / 12)
+      );
+    }
+    .slot-block {
+      position: absolute;
+      inset-block: 3px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-inline: 0.35rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .slot-initial {
+      background: var(--mrtr-soft);
+      color: var(--mrtr);
+      border: 1px solid color-mix(in srgb, var(--mrtr) 55%, transparent);
+    }
+    .slot-new {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent);
+    }
+    .timeline-axis {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      gap: 0.75rem;
+      padding-inline: 0.7rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+    }
+    @media (max-width: 640px) { .timeline-axis { display: none; } }
+    .axis-ticks {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Tabs (Modern Web Guidance) */
+    .tabs { margin-block: 1rem; }
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      gap: 0.25rem;
+      border-block-end: 1px solid var(--border);
+      scroll-snap-type: inline proximity;
+      scrollbar-width: thin;
+      padding-block-end: 0;
+    }
+    .tablist [role="tab"] {
+      flex: none;
+      scroll-snap-align: start;
+      position: relative;
+      background: transparent;
+      border: none;
+      padding: 0.65rem 1rem;
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tablist [role="tab"]:hover { color: var(--ink); }
+    .tablist [role="tab"][aria-selected="true"] {
+      color: var(--a2a);
+    }
+    .tablist [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--a2a);
+    }
+    /* Wrapper inside tabpanel so hidden="until-found" renders no empty strip */
+    .tabpanel-inner {
+      padding-block-start: 1.15rem;
+    }
+
+    /* Accordions (Modern Web Guidance: details + summary + ::details-content) */
+    .accordion-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      margin-block: 0.85rem;
+    }
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .pill-btn {
+      padding: 0.35rem 0.72rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--ink-muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn[aria-pressed="true"] {
+      background: var(--a2a-soft);
+      color: var(--a2a);
+      border-color: var(--a2a);
+    }
+    [data-toggle-all][aria-expanded="true"] .lbl-expand,
+    [data-toggle-all][aria-expanded="false"] .lbl-collapse {
+      display: none;
+    }
+
+    .accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .accordion details {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .accordion details[hidden] { display: none; }
+    .accordion summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.85rem 1.05rem;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.94rem;
+      user-select: none;
+    }
+    .accordion summary::-webkit-details-marker { display: none; }
+    .accordion summary::before {
+      content: "";
+      inline-size: 0.95rem;
+      block-size: 0.95rem;
+      flex-shrink: 0;
+      background-color: currentColor;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat center / contain;
+      rotate: -90deg;
+    }
+    .accordion details[open] > summary::before { rotate: 0deg; }
+    .accordion summary:hover { background: var(--bg-subtle); }
+    .summary-meta {
+      margin-inline-start: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+    .accordion details:not([open])::details-content { block-size: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .accordion summary::before { transition: rotate 0.2s; }
+      .accordion details::details-content {
+        transition: block-size 0.28s ease-in-out, content-visibility 0.28s ease-in-out;
+        transition-behavior: allow-discrete;
+      }
+    }
+    .details-body {
+      padding: 0.25rem 1.15rem 1.15rem;
+      border-block-start: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .details-body ul { margin: 0.45rem 0; padding-inline-start: 1.25rem; }
+    .details-body li { margin-block: 0.25rem; }
+
+    /* Responsive Tables (Modern Web Guidance) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-elevated);
+      container-type: inline-size;
+      margin-block: 0.85rem;
+    }
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.86rem;
+    }
+    caption {
+      text-align: start;
+      padding: 0.75rem 1rem;
+      font-weight: 700;
+      font-size: 0.88rem;
+      background: var(--bg-subtle);
+      border-block-end: 1px solid var(--border);
+    }
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+    }
+    th, td {
+      padding: 0.65rem 0.9rem;
+      text-align: start;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+    }
+    thead th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+    tbody tr:last-child td, tbody tr:last-child th { border-block-end: none; }
+    tbody th { font-weight: 700; }
+
+    @container (width < 580px) {
+      .responsive-stack table, .responsive-stack thead, .responsive-stack tbody,
+      .responsive-stack tr, .responsive-stack th, .responsive-stack td {
+        display: block;
+      }
+      .responsive-stack thead { display: none; }
+      .responsive-stack tr {
+        margin: 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+      }
+      .responsive-stack tbody th {
+        background: var(--bg-subtle);
+        border-block-end: 1px solid var(--border);
+      }
+      .responsive-stack td {
+        border-block-end: 1px dashed var(--border);
+        padding: 0.5rem 0.75rem;
+      }
+      .responsive-stack td:last-child { border-block-end: none; }
+      .responsive-stack td[data-label]::before {
+        content: attr(data-label) ": ";
+        font-weight: 700;
+        color: var(--ink-muted);
+      }
+    }
+
+    /* Code Blocks & Wire Inspector */
+    .code-panel {
+      background: var(--bg-code);
+      color: var(--ink-code);
+      border-radius: var(--radius);
+      border: 1px solid light-dark(#1e293b, #1f2d42);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 0.85rem;
+      background: rgb(255 255 255 / 0.04);
+      border-block-end: 1px solid rgb(255 255 255 / 0.08);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: #94a3b8;
+      gap: 0.5rem;
+    }
+    .code-panel pre {
+      margin: 0;
+      padding: 0.9rem 1rem;
+      overflow: auto;
+      max-block-size: 420px;
+      line-height: 1.5;
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+    }
+    .copy-btn {
+      background: rgb(255 255 255 / 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgb(255 255 255 / 0.14);
+      border-radius: 6px;
+      padding: 0.22rem 0.55rem;
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgb(255 255 255 / 0.16); }
+
+    /* JSON Syntax Colors */
+    .jk { color: #93c5fd; }
+    .js { color: #86efac; }
+    .jn { color: #fcd34d; }
+    .jb { color: #f9a8d4; }
+
+    /* Interactive Simulator */
+    .sim-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .sim-layout { grid-template-columns: 1fr; } }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
+    }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; }
+    .field label { font-size: 0.78rem; font-weight: 700; color: var(--ink-muted); }
+    .field select, .field input {
+      padding: 0.48rem 0.65rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.85rem;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-block-start: 0.9rem;
+    }
+    .btn-primary {
+      padding: 0.52rem 0.95rem;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: var(--a2a);
+      color: #fff;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary {
+      padding: 0.48rem 0.82rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: var(--bg-subtle); }
+    .btn-warn {
+      padding: 0.48rem 0.82rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--mrtr) 55%, transparent);
+      background: var(--mrtr-soft);
+      color: var(--mrtr);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-danger {
+      padding: 0.48rem 0.82rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--err) 55%, transparent);
+      background: var(--err-soft);
+      color: var(--err);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .fsm-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+      padding: 0.65rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      margin-block: 0.85rem;
+    }
+    .fsm-node {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--ink-muted);
+      opacity: 0.55;
+    }
+    .fsm-node.active {
+      opacity: 1;
+      border-color: var(--a2a);
+      background: var(--a2a-soft);
+      color: var(--a2a);
+    }
+    .fsm-node.state-paused { opacity: 1; border-color: var(--mrtr); background: var(--mrtr-soft); color: var(--mrtr); }
+    .fsm-node.state-ok { opacity: 1; border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+    .fsm-node.state-err { opacity: 1; border-color: var(--err); background: var(--err-soft); color: var(--err); }
+    .fsm-node.state-cancel { opacity: 1; border-color: var(--sec); background: var(--sec-soft); color: var(--sec); }
+
+    .state-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-block-start: 0.85rem;
+    }
+    @media (max-width: 640px) { .state-split { grid-template-columns: 1fr; } }
+
+    .pause-actions {
+      margin-block-start: 0.85rem;
+      padding: 0.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--mrtr-soft);
+      border: 1px solid color-mix(in srgb, var(--mrtr) 45%, transparent);
+    }
+    .pause-actions[hidden] { display: none; }
+
+    /* Interactive SVGs (DAG, Architecture, Sequence Diagrams) */
+    .diagram-stage {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    .diagram-stage svg {
+      display: block;
+      margin-inline: auto;
+      max-inline-size: 100%;
+      height: auto;
+    }
+    .svg-node { cursor: pointer; transition: opacity 0.2s, filter 0.2s; }
+    .svg-node:hover { filter: brightness(1.06); }
+    .svg-node.dimmed { opacity: 0.28; }
+    .svg-node.highlighted rect { stroke-width: 3; }
+
+    /* Sequence Diagram Interactive Controls */
+    .seq-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-block-end: 0.85rem;
+    }
+    .seq-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.95fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 1024px) { .seq-grid { grid-template-columns: 1fr; } }
+
+    .seq-step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      max-block-size: 460px;
+      overflow-y: auto;
+    }
+    .seq-step-btn {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 0.5rem;
+      align-items: start;
+      text-align: start;
+      padding: 0.55rem 0.7rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .seq-step-btn:hover { background: var(--bg-subtle); }
+    .seq-step-btn[aria-current="step"] {
+      border-color: var(--a2a);
+      background: var(--a2a-soft);
+    }
+    .seq-step-num {
+      inline-size: 24px;
+      block-size: 24px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .seq-step-btn[aria-current="step"] .seq-step-num {
+      background: var(--a2a);
+      color: #fff;
+    }
+
+    /* Wire Example selector */
+    .wire-layout {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .wire-layout { grid-template-columns: 1fr; } }
+    .wire-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      max-block-size: 620px;
+      overflow-y: auto;
+    }
+    .wire-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.2rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+    .wire-item:hover { background: var(--bg-subtle); }
+    .wire-item[aria-selected="true"] {
+      border-color: var(--a2a);
+      background: var(--a2a-soft);
+    }
+    .wire-item-title { font-size: 0.82rem; font-weight: 700; font-family: var(--font-mono); }
+    .wire-item-sub { font-size: 0.75rem; color: var(--ink-muted); }
+
+    /* Checklist for 13 Steps */
+    .step-check {
+      display: flex;
+      gap: 0.7rem;
+      align-items: flex-start;
+      padding: 0.75rem 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      margin-block-end: 0.55rem;
+    }
+    .step-check input[type="checkbox"] {
+      margin-block-start: 0.25rem;
+      inline-size: 1.05rem;
+      block-size: 1.05rem;
+      accent-color: var(--ok);
+      flex-shrink: 0;
+    }
+    .step-check.checked {
+      background: var(--ok-soft);
+      border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+    }
+
+    .callout {
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      border-inline-start: 4px solid var(--a2a);
+      background: var(--a2a-soft);
+      margin-block: 0.85rem;
+      font-size: 0.88rem;
+    }
+    .callout-warn {
+      border-inline-start-color: var(--mrtr);
+      background: var(--mrtr-soft);
+    }
+    .callout-sec {
+      border-inline-start-color: var(--sec);
+      background: var(--sec-soft);
+    }
+
+    .search-input {
+      padding: 0.45rem 0.75rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.85rem;
+      min-inline-size: min(100%, 260px);
+    }
+
+    footer {
+      margin-block-start: 2rem;
+      padding-block: 1.5rem;
+      border-block-start: 1px solid var(--border);
+      color: var(--ink-muted);
+      font-size: 0.82rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <a href="#conteudo" class="skip-link">Ir para o conteúdo principal</a>
+  <div id="progress" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:0.65rem;">
+      <button type="button" class="icon-btn menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="sidebarNav">
+        ☰ Menu
+      </button>
+      <a href="#visao-geral" class="brand">
+        <span class="brand-mark" aria-hidden="true">AP</span>
+        <span>A Ponte — Central de Salas</span>
+        <span class="brand-sub">A2A v1.0 ↔ MCP 2026-07-28 (MRTR)</span>
+      </a>
+    </div>
+    <div class="topbar-actions">
+      <span class="pill-status">✓ 36/36 PASS · F01–F09 Done</span>
+      <button type="button" class="icon-btn" id="themeToggle" aria-label="Alternar tema de cores">
+        <span class="theme-icon-dark" aria-hidden="true">☾ Escuro</span>
+        <span class="theme-icon-light" aria-hidden="true">☀ Claro</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebarNav" aria-label="Navegação da documentação">
+      <p class="nav-group-label">Documentação Interativa</p>
+      <nav class="toc" aria-label="Seções do documento">
+        <a href="#visao-geral"><span class="toc-num">01</span> Visão Geral & Domínio</a>
+        <a href="#simulador"><span class="toc-num">02</span> Simulador A2A ↔ MCP</a>
+        <a href="#funcionalidades"><span class="toc-num">03</span> Funcionalidades (F01–F09)</a>
+        <a href="#arquitetura"><span class="toc-num">04</span> Arquitetura & Segurança</a>
+        <a href="#sequencias"><span class="toc-num">05</span> Diagramas de Sequência</a>
+        <a href="#exemplos"><span class="toc-num">06</span> Exemplos Wire & Erros</a>
+        <a href="#adrs"><span class="toc-num">07</span> Decisões (ADR 001–009)</a>
+        <a href="#conformidade"><span class="toc-num">08</span> Conformidade & 13 Passos</a>
+      </nav>
+
+      <div class="sidebar-meta">
+        <strong>Referência Rápida</strong>
+        <dl>
+          <dt>Agente A2A</dt><dd><code>:7300/a2a</code></dd>
+          <dt>Agent Card</dt><dd><code>/.well-known/agent-card.json</code></dd>
+          <dt>MCP Server</dt><dd><code>:7301/mcp</code></dd>
+          <dt>SDK MCP</dt><dd><code>mcp==2.0.0</code></dd>
+          <dt>Revisão</dt><dd><code>2026-07-28</code></dd>
+          <dt>Política</dt><dd><code>2026-11-01</code></dd>
+          <dt>Token TTL</dt><dd><code>900 s</code> (AES-256-GCM)</dd>
+        </dl>
+      </div>
+    </aside>
+
+    <main id="conteudo">
+      <!-- ============================================================
+           01. VISÃO GERAL & DOMÍNIO
+           ============================================================ -->
+      <section id="visao-geral" class="doc-section" tabindex="-1">
+        <span class="section-kicker">01 · Visão Geral do Produto</span>
+        <h1>A Ponte: Central de Salas (MCP + A2A)</h1>
+        <p class="lead">
+          Arquitetura determinística de dois processos HTTP independentes em Python 3.10+ (<code>uv</code>, SDK oficial <code>mcp==2.0.0</code> na revisão <code>2026-07-28</code> e A2A v1.0, <strong>sem LLM</strong>) construída para a Hill Valley Tech. O projeto demonstra a costura explícita entre o ciclo <strong>MRTR</strong> (<em>Multi Round-Trip Request</em>) do MCP sem sessão e o ciclo de vida de <strong>Tasks</strong> do A2A.
+        </p>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-val" style="color:var(--a2a);">2</div>
+            <div class="kpi-label">Processos HTTP separados (<code>:7300</code> A2A e <code>:7301</code> MCP)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" style="color:var(--ok);">9 / 9</div>
+            <div class="kpi-label">Funcionalidades do PRD entregues (<code>F01</code> a <code>F09</code>)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" style="color:var(--mcp);">36 / 36</div>
+            <div class="kpi-label">Verificações <code>PASS</code> no validador oficial (saída 0)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" style="color:var(--sec);">900 s</div>
+            <div class="kpi-label">TTL AEAD (AES-256-GCM + HKDF) do <code>requestState</code></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" style="color:var(--mrtr);">9 ADRs</div>
+            <div class="kpi-label">Decisões arquiteturais formalizadas e aceitas</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">0 LLMs</div>
+            <div class="kpi-label">100% determinístico · 0 bancos · 0 sessões MCP</div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <span class="badge badge-mcp">Por dentro · :7301/mcp</span>
+            <h3>Servidor MCP Stateless</h3>
+            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">
+              Encapsula as 5 salas (<code>dados/salas.json</code>), a agenda em memória (<code>dados/reservas.json</code>), o resource <code>politica://uso</code> e 3 tools: <code>listar_salas</code>, <code>consultar_disponibilidade</code> e <code>reservar_sala</code>. Em conflito, devolve <code>input_required</code> com elicitação em modo formulário e <code>requestState</code> criptografado.
+            </p>
+          </div>
+          <div class="card">
+            <span class="badge badge-a2a">Por fora · :7300/a2a</span>
+            <h3>Agente A2A v1.0 (Host MCP)</h3>
+            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">
+              Publica <code>GET /.well-known/agent-card.json</code> e atende <code>SendMessage</code> / <code>GetTask</code> em JSON-RPC 2.0. Descobre tools via <code>tools/list</code> e lê <code>politica://uso</code> antes de reservar, propaga <code>traceparent</code> e mantém o <code>requestState</code> estritamente privado por <code>taskId</code>.
+            </p>
+          </div>
+          <div class="card">
+            <span class="badge badge-mrtr">A Costura · MRTR ↔ Task</span>
+            <h3>Pausa &amp; Retomada Sem Sessão</h3>
+            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">
+              Traduz <code>input_required</code> em <code>TASK_STATE_INPUT_REQUIRED</code> com a linha exata <code>alternativas: ...</code>. Ao receber <code>escolha=&lt;sala&gt;</code> ou <code>escolha=recusar</code>, dispara um novo <code>POST /mcp</code> com novo <code>id</code> JSON-RPC — sobrevivendo até ao reinício isolado do servidor MCP!
+            </p>
+          </div>
+        </div>
+
+        <h3>Catálogo de Salas, Política (<code>2026-11-01</code>) e Agenda Inicial (<code>2026-11-03</code>)</h3>
+        <div class="card">
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;justify-content:space-between;align-items:center;margin-block-end:0.65rem;">
+            <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+              <span class="badge badge-mcp">Janela: 08:00–20:00 (-03:00)</span>
+              <span class="badge badge-mcp">Duração máx.: 2 horas</span>
+              <span class="badge badge-neutral">Adjacência permitida (14h–15h + 15h–16h OK)</span>
+              <span class="badge badge-neutral">Datas passadas válidas</span>
+            </div>
+            <span style="font-size:0.78rem;color:var(--ink-muted);font-family:var(--font-mono);">dados/politica-de-uso.md · versao: 2026-11-01</span>
+          </div>
+
+          <div class="timeline-axis" aria-hidden="true">
+            <div>Sala (capacidade)</div>
+            <div class="axis-ticks">
+              <span>08h</span><span>09h</span><span>10h</span><span>11h</span><span>12h</span><span>13h</span>
+              <span>14h</span><span>15h</span><span>16h</span><span>17h</span><span>18h</span><span>19h</span><span>20h</span>
+            </div>
+          </div>
+          <div class="schedule-grid" id="initialSchedule"></div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           02. SIMULADOR INTERATIVO A2A <-> MCP
+           ============================================================ -->
+      <section id="simulador" class="doc-section" tabindex="-1">
+        <span class="section-kicker">02 · Laboratório Interativo</span>
+        <h2>Simulador Determinístico da Ponte A2A ↔ MCP</h2>
+        <p class="lead">
+          Experimente na prática as regras de política, o ciclo MRTR, o isolamento entre estado público e privado do agente, escolhas inválidas, recusa, reinício isolado do servidor MCP (Passo 12) e expiração/adulteração do <code>requestState</code>.
+        </p>
+
+        <div class="sim-layout">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.75rem;">
+              <strong style="font-size:0.95rem;">1. Pedido A2A (<code>SendMessage</code>)</strong>
+              <button type="button" class="btn-secondary" id="simResetAll" style="padding:0.28rem 0.6rem;font-size:0.76rem;">↻ Resetar Agenda</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="simSala">Sala desejada</label>
+                <select id="simSala">
+                  <option value="sala-garagem" selected>sala-garagem (cap. 12 — ocupada 14h–15h)</option>
+                  <option value="sala-fusca">sala-fusca (cap. 12 — ocupada 16h–17h)</option>
+                  <option value="sala-aquario">sala-aquario (cap. 4)</option>
+                  <option value="sala-porao">sala-porao (cap. 6)</option>
+                  <option value="sala-mirante">sala-mirante (cap. 20)</option>
+                  <option value="sala-delorean">sala-delorean (inexistente!)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="simInicio">Início (2026-11-03 -03:00)</label>
+                <select id="simInicio">
+                  <option value="07:00">07:00 (fora da janela)</option>
+                  <option value="09:00">09:00</option>
+                  <option value="14:00" selected>14:00</option>
+                  <option value="15:00">15:00</option>
+                  <option value="16:00">16:00</option>
+                  <option value="19:00">19:00</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="simFim">Fim (2026-11-03 -03:00)</label>
+                <select id="simFim">
+                  <option value="08:00">08:00</option>
+                  <option value="10:00">10:00</option>
+                  <option value="12:00">12:00 (&gt;2h se início 09h)</option>
+                  <option value="15:00" selected>15:00</option>
+                  <option value="16:00">16:00</option>
+                  <option value="17:00">17:00</option>
+                  <option value="20:00">20:00</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="simResp">Responsável</label>
+                <input id="simResp" type="text" value="Marty">
+              </div>
+              <div class="field">
+                <label for="simCap">Capability MCP</label>
+                <select id="simCap">
+                  <option value="form" selected>{"elicitation": {"form": {}}}</option>
+                  <option value="none">{} (sem elicitação → -32021)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="simSend">▶ Enviar SendMessage</button>
+              <button type="button" class="btn-secondary" id="simPresetLivre">Preset: Livre (Porao 09h)</button>
+              <button type="button" class="btn-secondary" id="simPresetConflito">Preset: Conflito (Garagem 14h)</button>
+              <button type="button" class="btn-secondary" id="simPresetErro">Preset: Erro (&gt;2h)</button>
+            </div>
+
+            <div class="fsm-bar" id="simFsm" aria-label="Máquina de estados da Task A2A">
+              <span class="fsm-node" data-st="SUBMITTED">SUBMITTED</span> →
+              <span class="fsm-node" data-st="WORKING">WORKING</span> →
+              <span class="fsm-node" data-st="INPUT_REQUIRED">INPUT_REQUIRED</span> /
+              <span class="fsm-node" data-st="COMPLETED">COMPLETED</span> /
+              <span class="fsm-node" data-st="CANCELED">CANCELED</span> /
+              <span class="fsm-node" data-st="FAILED">FAILED</span>
+            </div>
+
+            <!-- Interactive pause continuation panel -->
+            <div class="pause-actions" id="simPausePanel" hidden>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <strong>⏸ Task Pausada — <code>TASK_STATE_INPUT_REQUIRED</code></strong>
+                <span class="badge badge-mrtr" id="simPauseLine">alternativas: ...</span>
+              </div>
+              <p style="font-size:0.82rem;margin:0.4rem 0 0.6rem;">
+                Escolha uma ação de continuação (<code>SendMessage</code> com mesmo <code>taskId</code>) ou teste resiliência do servidor MCP:
+              </p>
+              <div class="btn-row" id="simChoiceBtns" style="margin-block-start:0;"></div>
+              <div class="btn-row" style="margin-block-start:0.55rem;padding-block-start:0.55rem;border-block-start:1px dashed color-mix(in srgb, var(--mrtr) 40%, transparent);">
+                <button type="button" class="btn-warn" id="simRestartSameKey">↻ Reiniciar MCP (mesma chave · Passo 12)</button>
+                <button type="button" class="btn-danger" id="simRestartDiffKey">⚡ Reiniciar MCP (outra chave / TTL &gt;900s)</button>
+                <button type="button" class="btn-secondary" id="simInvalidChoice">✗ Enviar escolha=sala-aquario (inválida)</button>
+              </div>
+            </div>
+
+            <div class="state-split">
+              <div class="code-panel">
+                <div class="code-header">
+                  <span>Task Pública (<code>_tarefas[id]</code>)</span>
+                  <span class="badge badge-a2a">Sem requestState</span>
+                </div>
+                <pre id="simPublicJson">{ "status": "Envie um pedido acima" }</pre>
+              </div>
+              <div class="code-panel">
+                <div class="code-header">
+                  <span>Estado Privado (<code>_pausas[id]</code>)</span>
+                  <span class="badge badge-sec">Isolado no Agente</span>
+                </div>
+                <pre id="simPrivateJson">null // Nenhuma pausa ativa</pre>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+            <div class="code-panel">
+              <div class="code-header">
+                <span>📡 Tráfego HTTP / JSON-RPC (A2A ↔ MCP)</span>
+                <button type="button" class="copy-btn" id="simClearLog">Limpar</button>
+              </div>
+              <pre id="simWireLog" style="max-block-size:290px;">// O passo a passo completo de descoberta, política, MRTR e Task aparecerá aqui.</pre>
+            </div>
+            <div class="code-panel">
+              <div class="code-header">
+                <span>🪵 <code>stderr</code> do Servidor MCP (JSON por linha)</span>
+                <span class="badge badge-mcp" id="simMcpInstance">MCP Instância #1</span>
+              </div>
+              <pre id="simStderrLog" style="max-block-size:190px;">{"evento":"pronto","porta":7301,"endpoint":"/mcp"}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           03. FUNCIONALIDADES DO PRODUTO (F01-F09)
+           ============================================================ -->
+      <section id="funcionalidades" class="doc-section" tabindex="-1">
+        <span class="section-kicker">03 · Escopo &amp; Roadmap (PRD)</span>
+        <h2>Funcionalidades do Produto (F01 a F09)</h2>
+        <p class="lead">
+          Todas as 9 ondas planejadas em <code>docs/PRD.md</code> e rastreadas em <code>docs/prd_map_progress.json</code> foram implementadas e validadas. Clique em qualquer nó do grafo de dependências abaixo para destacar o que ele consome (<code>Consumes</code>) e fornece (<code>Provides</code>), e abrir seus detalhes.
+        </p>
+
+        <div class="diagram-stage" aria-label="Grafo interativo de dependências F01 a F09">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.6rem;font-size:0.8rem;color:var(--ink-muted);">
+            <span><strong>Grafo de Ondas (F01 → F09)</strong> — clique em uma feature para inspecionar dependências</span>
+            <div style="display:flex;gap:0.4rem;align-items:center;">
+              <span class="badge badge-mcp">Servidor MCP (F01–F05)</span>
+              <span class="badge badge-a2a">Agente A2A (F06–F08)</span>
+              <span class="badge badge-ok">Entrega E2E (F09)</span>
+              <button type="button" class="pill-btn" id="resetDagBtn" style="padding:0.18rem 0.5rem;">Limpar foco</button>
+            </div>
+          </div>
+          <svg id="dagSvg" viewBox="0 0 960 270" role="img" aria-label="Grafo de dependências das 9 funcionalidades de F01 até F09"></svg>
+        </div>
+
+        <div class="accordion-toolbar">
+          <div class="filter-pills" role="group" aria-label="Filtrar funcionalidades por camada">
+            <button type="button" class="pill-btn" data-feat-filter="all" aria-pressed="true">Todas (9)</button>
+            <button type="button" class="pill-btn" data-feat-filter="mcp" aria-pressed="false">Servidor MCP (F01–F05)</button>
+            <button type="button" class="pill-btn" data-feat-filter="a2a" aria-pressed="false">Agente A2A (F06–F08)</button>
+            <button type="button" class="pill-btn" data-feat-filter="e2e" aria-pressed="false">Conformidade (F09)</button>
+          </div>
+          <button type="button" class="icon-btn" data-toggle-all="featuresAccordion" aria-expanded="false">
+            <span class="lbl-expand">Expandir todas</span>
+            <span class="lbl-collapse">Recolher todas</span>
+          </button>
+        </div>
+
+        <div class="accordion" id="featuresAccordion"></div>
+      </section>
+
+      <!-- ============================================================
+           04. ARQUITETURA DO SISTEMA & SEGURANÇA
+           ============================================================ -->
+      <section id="arquitetura" class="doc-section" tabindex="-1">
+        <span class="section-kicker">04 · Arquitetura, Fronteiras &amp; Segurança</span>
+        <h2>Arquitetura de Dois Processos e Proteção de Estado</h2>
+        <p class="lead">
+          O código é dividido em dois projetos <code>uv</code> independentes (<code>agente/</code> e <code>servidor-mcp/</code>) sem imports cruzados — auditados por AST na suíte de conformidade. Clique em qualquer módulo do diagrama para inspecionar suas responsabilidades, funções e ADRs.
+        </p>
+
+        <div class="diagram-stage">
+          <svg id="archSvg" viewBox="0 0 980 390" role="img" aria-label="Diagrama de arquitetura dos dois processos HTTP: agente A2A na porta 7300 e servidor MCP na porta 7301"></svg>
+          <div id="archInspector" class="callout" style="margin-block-end:0;">
+            <strong>Inspetor de Módulo:</strong> Clique em qualquer bloco acima (ex.: <code>agente/tarefas.py</code>, <code>agente/host_mcp.py</code>, <code>servidor-mcp/transporte.py</code>, <code>servidor-mcp/mrtr.py</code>) para ver símbolos, contratos e decisões relacionadas.
+          </div>
+        </div>
+
+        <h3>Onde a Ponte Acontece (Mapeamento Direto no Código)</h3>
+        <div tabindex="0" role="region" aria-labelledby="cap-ponte" class="table-wrapper responsive-stack">
+          <table>
+            <caption id="cap-ponte">Costura exata entre MCP MRTR (<code>input_required</code>) e A2A Tasks (<code>TASK_STATE_INPUT_REQUIRED</code>)</caption>
+            <thead>
+              <tr>
+                <th>Etapa da Ponte</th>
+                <th>Arquivo</th>
+                <th>Símbolos / Funções</th>
+                <th>Responsabilidade Garantida</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>1. Captura do <code>input_required</code></th>
+                <td data-label="Arquivo"><code>agente/host_mcp.py</code></td>
+                <td data-label="Símbolos"><code>HostMCP._rodada</code>, <code>_pausar</code></td>
+                <td data-label="Responsabilidade">Sem callback automático de elicitação. Valida <code>elicitation/create</code> modo <code>form</code>, preserva a ordem do <code>enum</code>/<code>const</code> e devolve <code>Pausa</code> imutável com <code>request_state</code> marcado <code>repr=False</code>.</td>
+              </tr>
+              <tr>
+                <th>2. Pausa A2A &amp; Isolamento</th>
+                <td data-label="Arquivo"><code>agente/tarefas.py</code></td>
+                <td data-label="Símbolos"><code>Tarefas.enviar</code>, <code>Tarefas._pausar</code>, <code>Tarefas._pausas</code></td>
+                <td data-label="Responsabilidade">Grava <code>Pausa</code> em <code>_pausas[taskId]</code> (fora da Task pública <code>_tarefas[taskId]</code>), muda para <code>TASK_STATE_INPUT_REQUIRED</code> e emite exatamente <code>alternativas: &lt;ids&gt;</code>.</td>
+              </tr>
+              <tr>
+                <th>3. Validação da Escolha</th>
+                <td data-label="Arquivo"><code>agente/tarefas.py</code></td>
+                <td data-label="Símbolos"><code>Tarefas.enviar</code></td>
+                <td data-label="Responsabilidade">Exige <code>escolha=&lt;id válido&gt;</code> ou <code>escolha=recusar</code>. Escolha inválida repete <code>alternativas: ...</code> sem chamar o MCP nem corromper o token. Transita para <code>WORKING</code> antes do <code>await</code> para impedir concorrência dupla.</td>
+              </tr>
+              <tr>
+                <th>4. Retomada com Novo ID</th>
+                <td data-label="Arquivo"><code>agente/host_mcp.py</code></td>
+                <td data-label="Símbolos"><code>HostMCP.retomar</code>, <code>_post</code></td>
+                <td data-label="Responsabilidade">Monta <code>inputResponses</code> (<code>accept</code> ou <code>decline</code>) na mesma chave, ecoa argumentos originais + <code>requestState</code> intacto + <code>traceparent</code> da 1ª rodada e envia <code>POST /mcp</code> com novo <code>id</code> (<code>uuid4().hex</code>).</td>
+              </tr>
+              <tr>
+                <th>5. Fronteira AEAD Fail-Closed</th>
+                <td data-label="Arquivo"><code>servidor-mcp/transporte.py</code></td>
+                <td data-label="Símbolos"><code>criar_seguranca</code>, <code>RequestStateBoundary</code></td>
+                <td data-label="Responsabilidade">Sela/dessela <code>requestState</code> com AES-256-GCM + HKDF-SHA256, <code>TTL=900.0s</code>, <code>audience="central-de-salas"</code> e binding de método/tool/argumentos. Rejeita falha com <code>-32602</code> (HTTP 400).</td>
+              </tr>
+              <tr>
+                <th>6. Revalidação &amp; Gravação</th>
+                <td data-label="Arquivo"><code>servidor-mcp/mrtr.py</code></td>
+                <td data-label="Símbolos"><code>ao_conflitar</code>, <code>ao_retomar</code></td>
+                <td data-label="Responsabilidade">Revalida a agenda atual (<code>buscar_conflitos</code>) antes de chamar <code>criar_reserva</code>; trata <code>decline</code>/<code>cancel</code> sem erro; se a alternativa foi ocupada na pausa, devolve <code>isError: true</code> sem sobrescrever.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2" style="margin-block-start:1rem;">
+          <div class="card">
+            <span class="badge badge-sec">Segurança · MRTR.md + ADR-005</span>
+            <h3>Pipeline Fail-Closed do <code>requestState</code></h3>
+            <ol style="font-size:0.87rem;padding-inline-start:1.2rem;margin:0.5rem 0;">
+              <li><strong>Chave exclusiva no ambiente:</strong> <code>REQUEST_STATE_SECRET</code> validada no boot (hex em pares, ≥ 32 bytes decodificados, sem default, nunca logada).</li>
+              <li><strong>AEAD + HKDF:</strong> <code>RequestStateBoundary</code> sela o payload com AES-256-GCM + HKDF-SHA256 e prefixo <code>v1.</code>.</li>
+              <li><strong>TTL de 900 segundos (15 min):</strong> sobrescreve explicitamente o padrão de 600 s do SDK, garantindo sobrevivência ao reinício isolado do MCP com mesma chave e <code>audience="central-de-salas"</code>.</li>
+              <li><strong>Binding criptográfico:</strong> vincula <code>method</code>, <code>tool</code> (<code>reservar_sala</code>) e digest SHA-256 canônico dos argumentos originais — argumentos adulterados recebem <code>-32602</code>.</li>
+              <li><strong>Limitação documentada (ADR-005):</strong> sem banco compartilhado nem auth de usuário, o token não é de uso único em chamadas diretas ao MCP dentro do TTL (o agente descarta a pausa ao terminar a Task).</li>
+            </ol>
+          </div>
+
+          <div class="card">
+            <span class="badge badge-neutral">Limites · PRD §7</span>
+            <h3>Fora de Escopo Deliberado</h3>
+            <ul style="font-size:0.87rem;padding-inline-start:1.2rem;margin:0.5rem 0;color:var(--ink-muted);">
+              <li><strong style="color:var(--ink);">Zero LLMs:</strong> nenhum SDK de IA (<code>openai</code>, <code>anthropic</code>, <code>google-genai</code>, <code>langchain</code> etc.) no caminho de execução ou nos locks.</li>
+              <li><strong style="color:var(--ink);">Zero Persistência em Disco:</strong> sem banco, ORM ou escrita em <code>dados/</code>. Reiniciar o MCP restaura <code>dados/reservas.json</code>.</li>
+              <li><strong style="color:var(--ink);">Sem Streaming ou Push:</strong> apenas JSON-RPC síncrono por rodada (<code>streaming: false</code>, <code>pushNotifications: false</code>).</li>
+              <li><strong style="color:var(--ink);">Sem Auth / Containers:</strong> escuta local em <code>127.0.0.1</code> com proteção de <code>Origin</code>/<code>Host</code> na borda MCP; sem OAuth, Docker ou exportação OpenTelemetry.</li>
+              <li><strong style="color:var(--ink);">Starter Imutável:</strong> <code>dados/</code>, <code>validador/</code> e <code>exemplos/</code> preservados bit a bit contra <code>263f17e</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           05. DIAGRAMAS DE SEQUÊNCIA INTERATIVOS
+           ============================================================ -->
+      <section id="sequencias" class="doc-section" tabindex="-1">
+        <span class="section-kicker">05 · Fluxos Protocolares</span>
+        <h2>Diagramas de Sequência Interativos</h2>
+        <p class="lead">
+          Navegue pelos 5 fluxos completos da arquitetura. Use os botões <strong>Anterior / Próximo / Auto-Play</strong> ou clique em qualquer etapa à direita para iluminar a mensagem exata no diagrama e inspecionar os metadados, cabeçalhos e estados daquela troca.
+        </p>
+
+        <div class="tabs" data-tabs="seqTabs">
+          <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Cenários de sequência">
+            <button type="button" role="tab" id="tab-seq-0" aria-selected="true" focusgroupstart data-seq="0">1. Conflito MRTR → Retomada</button>
+            <button type="button" role="tab" id="tab-seq-1" aria-selected="false" data-seq="1">2. Caminho Livre + GetTask</button>
+            <button type="button" role="tab" id="tab-seq-2" aria-selected="false" data-seq="2">3. Recusa (CANCELED)</button>
+            <button type="button" role="tab" id="tab-seq-3" aria-selected="false" data-seq="3">4. Reinício do MCP (Passo 12)</button>
+            <button type="button" role="tab" id="tab-seq-4" aria-selected="false" data-seq="4">5. Erros &amp; Fail-Closed</button>
+          </div>
+        </div>
+
+        <div class="seq-toolbar">
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn-secondary" id="seqPrev">← Anterior</button>
+            <button type="button" class="btn-primary" id="seqNext">Próximo →</button>
+            <button type="button" class="btn-secondary" id="seqPlay">▶ Auto-Play</button>
+            <button type="button" class="btn-secondary" id="seqAll">Ver tudo</button>
+          </div>
+          <span class="badge badge-a2a" id="seqCounter">Etapa 1 / 1</span>
+        </div>
+
+        <div class="seq-grid">
+          <div class="diagram-stage" style="padding:0.75rem;">
+            <svg id="seqSvg" viewBox="0 0 740 520" role="img" aria-label="Diagrama de sequência interativo"></svg>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.85rem;">
+            <div class="seq-step-list" id="seqStepList" aria-label="Passos do diagrama de sequência"></div>
+            <div class="code-panel">
+              <div class="code-header">
+                <span id="seqDetailTitle">Detalhes da etapa selecionada</span>
+                <span class="badge badge-neutral" id="seqDetailBadge">HTTP</span>
+              </div>
+              <pre id="seqDetailBody" style="max-block-size:210px;"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           06. EXEMPLOS WIRE & CÓDIGOS DE ERRO
+           ============================================================ -->
+      <section id="exemplos" class="doc-section" tabindex="-1">
+        <span class="section-kicker">06 · Contratos de Fio (exemplos/wire/)</span>
+        <h2>Exemplos Reais JSON-RPC &amp; Catálogo de Erros</h2>
+        <p class="lead">
+          Inspecione os 11 contratos de referência de <code>exemplos/wire/01</code> a <code>11</code> (preservados intactos do starter) com cabeçalhos espelhados, <code>_meta</code>, payloads de requisição/resposta e observações de compatibilidade A2A v1.0.
+        </p>
+
+        <div class="wire-layout">
+          <div class="wire-list" id="wireList" role="listbox" aria-label="Lista de exemplos wire"></div>
+          <div style="display:flex;flex-direction:column;gap:0.85rem;min-inline-size:0;">
+            <div class="card" style="padding:1rem;">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">
+                <strong id="wireTitle" style="font-family:var(--font-mono);font-size:0.95rem;"></strong>
+                <div style="display:flex;gap:0.4rem;" id="wireBadges"></div>
+              </div>
+              <p id="wireDesc" style="margin:0.45rem 0 0.65rem;font-size:0.88rem;color:var(--ink-muted);"></p>
+              <div id="wireNote" class="callout callout-warn" hidden style="margin:0.5rem 0 0;font-size:0.82rem;"></div>
+              <div id="wireHeaders" style="margin-block-start:0.65rem;display:flex;flex-wrap:wrap;gap:0.35rem;"></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="code-panel">
+                <div class="code-header">
+                  <span>→ Request Body</span>
+                  <button type="button" class="copy-btn" data-copy-target="wireReqPre">Copiar</button>
+                </div>
+                <pre id="wireReqPre"></pre>
+              </div>
+              <div class="code-panel">
+                <div class="code-header">
+                  <span id="wireResLabel">← Response Body</span>
+                  <button type="button" class="copy-btn" data-copy-target="wireResPre">Copiar</button>
+                </div>
+                <pre id="wireResPre"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h3>Catálogo Completo de Erros (Protocolo vs Execução de Negócio)</h3>
+        <div tabindex="0" role="region" aria-labelledby="cap-erros" class="table-wrapper responsive-stack">
+          <table>
+            <caption id="cap-erros">Separação rigorosa entre erros de protocolo JSON-RPC e erros de negócio (<code>isError: true</code>)</caption>
+            <thead>
+              <tr>
+                <th>Camada</th>
+                <th>HTTP</th>
+                <th>Código / Forma</th>
+                <th>Condição Disparadora</th>
+                <th>Mensagem / Comportamento Esperado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>MCP Borda</th>
+                <td data-label="HTTP"><code>403</code></td>
+                <td data-label="Código">Rejeição HTTP</td>
+                <td data-label="Condição">Header <code>Origin</code> presente e fora de hosts locais</td>
+                <td data-label="Comportamento">Bloqueado em <code>transporte._validar</code> antes do despacho SDK.</td>
+              </tr>
+              <tr>
+                <th>MCP / A2A</th>
+                <td data-label="HTTP"><code>400</code></td>
+                <td data-label="Código"><code>-32700</code> / <code>-32600</code></td>
+                <td data-label="Condição">JSON malformado, surrogate UTF-8 (<code>\ud800</code>) ou envelope inválido</td>
+                <td data-label="Comportamento"><code>id: null</code>; não cria nem altera Task pausada (correção F08).</td>
+              </tr>
+              <tr>
+                <th>MCP Borda</th>
+                <td data-label="HTTP"><code>400</code></td>
+                <td data-label="Código"><code>-32602</code></td>
+                <td data-label="Condição"><code>_meta</code> sem <code>protocolVersion</code> ou <code>clientCapabilities</code>, URI/tool inexistente</td>
+                <td data-label="Comportamento">Validador 04, 05, 06 e 08; nunca devolve <code>contents: []</code> em URI inválida.</td>
+              </tr>
+              <tr>
+                <th>MCP Borda</th>
+                <td data-label="HTTP"><code>400</code></td>
+                <td data-label="Código"><code>-32020</code></td>
+                <td data-label="Condição">Header espelhado ausente, duplicado ou divergente do corpo</td>
+                <td data-label="Comportamento"><code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> e <code>Mcp-Name</code> (quando aplicável).</td>
+              </tr>
+              <tr>
+                <th>MCP Borda</th>
+                <td data-label="HTTP"><code>400</code></td>
+                <td data-label="Código"><code>-32022</code></td>
+                <td data-label="Condição">Versão coerente no header e corpo, porém não suportada</td>
+                <td data-label="Comportamento">Inclui <code>data.requested</code> e <code>data.supported: ["2026-07-28"]</code>.</td>
+              </tr>
+              <tr>
+                <th>MCP MRTR</th>
+                <td data-label="HTTP"><code>400</code></td>
+                <td data-label="Código"><code>-32021</code></td>
+                <td data-label="Condição">Conflito com alternativas e cliente sem <code>elicitation.form</code></td>
+                <td data-label="Comportamento">Validador 15 / Exemplo 06: <code>data.requiredCapabilities: {"elicitation":{"form":{}}}</code>.</td>
+              </tr>
+              <tr>
+                <th>MCP MRTR</th>
+                <td data-label="HTTP"><code>400</code></td>
+                <td data-label="Código"><code>-32602</code></td>
+                <td data-label="Condição"><code>requestState</code> adulterado, expirado (&gt;900 s) ou argumentos divergentes</td>
+                <td data-label="Comportamento">Fail-closed pelo <code>RequestStateBoundary</code> sem gravar reserva (Validador 17, 18).</td>
+              </tr>
+              <tr>
+                <th>MCP Negócio</th>
+                <td data-label="HTTP"><code>200</code></td>
+                <td data-label="Código"><code>isError: true</code></td>
+                <td data-label="Condição">Sala inexistente, intervalo invertido/vazio, fora 08h–20h, &gt;2h ou sem alternativas</td>
+                <td data-label="Comportamento">Mensagens exatas <code>ERRO_*</code> (Validador 09–12, 20). Agente converte em <code>TASK_STATE_FAILED</code>.</td>
+              </tr>
+              <tr>
+                <th>A2A</th>
+                <td data-label="HTTP"><code>200</code></td>
+                <td data-label="Código"><code>-32009</code> / <code>-32001</code> / <code>-32601</code></td>
+                <td data-label="Condição"><code>A2A-Version != 1.0</code>, <code>taskId</code> desconhecido ou método inexistente</td>
+                <td data-label="Comportamento">Ausência de <code>A2A-Version</code> é tolerada para o starter. Continuação em terminal retorna <code>-32602</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           07. DECISÕES ARQUITETURAIS (ADR-001 a ADR-009)
+           ============================================================ -->
+      <section id="adrs" class="doc-section" tabindex="-1">
+        <span class="section-kicker">07 · Architecture Decision Records</span>
+        <h2>Decisões Arquiteturais (ADR-001 a ADR-009)</h2>
+        <p class="lead">
+          Nove decisões formais catalogadas em <code>docs/adrs/generated/</code>, cobrindo infraestrutura, transporte MCP, domínio em memória, ciclo MRTR, proteção AEAD, host explícito, servidor A2A, determinismo sem LLM e isolamento de pausas.
+        </p>
+
+        <div class="accordion-toolbar">
+          <div class="filter-pills" role="group" aria-label="Filtrar ADRs por módulo">
+            <button type="button" class="pill-btn" data-adr-filter="all" aria-pressed="true">Todos (9)</button>
+            <button type="button" class="pill-btn" data-adr-filter="INFRA" aria-pressed="false">INFRA</button>
+            <button type="button" class="pill-btn" data-adr-filter="TRANSPORTE" aria-pressed="false">TRANSPORTE</button>
+            <button type="button" class="pill-btn" data-adr-filter="DOMINIO" aria-pressed="false">DOMINIO</button>
+            <button type="button" class="pill-btn" data-adr-filter="MRTR" aria-pressed="false">MRTR</button>
+            <button type="button" class="pill-btn" data-adr-filter="HOST" aria-pressed="false">HOST</button>
+            <button type="button" class="pill-btn" data-adr-filter="A2A" aria-pressed="false">A2A</button>
+          </div>
+          <button type="button" class="icon-btn" data-toggle-all="adrsAccordion" aria-expanded="false">
+            <span class="lbl-expand">Expandir todos</span>
+            <span class="lbl-collapse">Recolher todos</span>
+          </button>
+        </div>
+
+        <div class="accordion" id="adrsAccordion"></div>
+      </section>
+
+      <!-- ============================================================
+           08. CONFORMIDADE, VALIDADOR 36/36 & 13 PASSOS
+           ============================================================ -->
+      <section id="conformidade" class="doc-section" tabindex="-1">
+        <span class="section-kicker">08 · Verificação &amp; Entrega (F09)</span>
+        <h2>Conformidade 36/36, 13 Passos e Comandos Rápidos</h2>
+        <p class="lead">
+          O aceite final combina 103 testes <code>unittest</code> (incluindo clone limpo local), 36 verificações do cliente oficial <code>validador/validar.py</code> e o roteiro dos 13 passos do avaliador.
+        </p>
+
+        <div class="tabs" data-tabs="confTabs">
+          <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Abas de conformidade">
+            <button type="button" role="tab" id="tab-conf-val" aria-selected="true" focusgroupstart data-panel="panel-conf-val">Validador (36/36 PASS)</button>
+            <button type="button" role="tab" id="tab-conf-13" aria-selected="false" data-panel="panel-conf-13">Roteiro dos 13 Passos</button>
+            <button type="button" role="tab" id="tab-conf-cmd" aria-selected="false" data-panel="panel-conf-cmd">Comandos &amp; Auditoria</button>
+          </div>
+
+          <div role="tabpanel" id="panel-conf-val" aria-labelledby="tab-conf-val" tabindex="0">
+            <div class="tabpanel-inner">
+              <div class="accordion-toolbar" style="margin-block-start:0;">
+                <div class="filter-pills" role="group" aria-label="Filtrar verificações">
+                  <button type="button" class="pill-btn" data-val-filter="all" aria-pressed="true">Todas (36)</button>
+                  <button type="button" class="pill-btn" data-val-filter="mcp" aria-pressed="false">MCP Direto (01–20)</button>
+                  <button type="button" class="pill-btn" data-val-filter="a2a" aria-pressed="false">Agente A2A (21–36)</button>
+                </div>
+                <input type="search" class="search-input" id="valSearch" placeholder="Filtrar verificação (ex: requestState, -32021, CANCELED)..." aria-label="Filtrar verificações do validador">
+              </div>
+
+              <div tabindex="0" role="region" aria-labelledby="cap-val" class="table-wrapper responsive-stack">
+                <table>
+                  <caption id="cap-val">Saída verificada — <code>resumo: 36 passaram, 0 falharam, de 36 verificacoes</code> (trace-id: <code>32cadf6e4a2ecd5ae804a316c541feab</code>)</caption>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Status</th>
+                      <th>Alvo</th>
+                      <th>Feature</th>
+                      <th>Verificação Executada</th>
+                    </tr>
+                  </thead>
+                  <tbody id="valTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-conf-13" aria-labelledby="tab-conf-13" hidden="until-found">
+            <div class="tabpanel-inner">
+              <div class="callout callout-warn" style="margin-block-start:0;">
+                <strong>Atenção aos reinícios da agenda:</strong> as verificações 30 e 33 do validador ocupam <code>sala-fusca</code> e <code>sala-mirante</code> das 14h às 15h. Reinicie o servidor MCP antes do <strong>Passo 7</strong> e antes do <strong>Passo 9</strong>; no <strong>Passo 12</strong>, reinicie <strong>somente o MCP</strong> mantendo a mesma <code>REQUEST_STATE_SECRET</code>.
+              </div>
+              <div id="steps13List"></div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-conf-cmd" aria-labelledby="tab-conf-cmd" hidden="until-found">
+            <div class="tabpanel-inner">
+              <div class="grid-2">
+                <div class="code-panel">
+                  <div class="code-header">
+                    <span>1. Sincronizar &amp; Subir Processos (Terminais 1 e 2)</span>
+                    <button type="button" class="copy-btn" data-copy-target="cmdRun">Copiar</button>
+                  </div>
+                  <pre id="cmdRun"># Sincronizar projetos independentes
+uv sync --directory servidor-mcp --locked
+uv sync --directory agente --locked
+
+# Terminal 1 — Servidor MCP (:7301)
+export REQUEST_STATE_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+MCP_PORT=7301 uv --directory servidor-mcp run --locked python -m servidor
+
+# Terminal 2 — Agente A2A (:7300)
+AGENTE_PORT=7300 MCP_URL=http://127.0.0.1:7301/mcp uv --directory agente run --locked python -m agente_salas</pre>
+                </div>
+
+                <div class="code-panel">
+                  <div class="code-header">
+                    <span>2. Validar Conformidade, Testes &amp; Integridade</span>
+                    <button type="button" class="copy-btn" data-copy-target="cmdCheck">Copiar</button>
+                  </div>
+                  <pre id="cmdCheck"># Conferir Agent Card e rodar validador oficial (36/36 PASS)
+curl http://localhost:7300/.well-known/agent-card.json
+agente/.venv/bin/python validador/validar.py --agente http://localhost:7300 --mcp http://localhost:7301
+
+# Suítes unittest e lint
+uv --directory servidor-mcp run --locked python -m unittest discover -s tests -v
+uv --directory agente run --locked python -m unittest discover -s tests -v
+uvx ruff check servidor-mcp agente &amp;&amp; uvx ruff format --check servidor-mcp agente
+
+# Conferir imutabilidade do starter (saída 0 e vazia)
+git diff --exit-code 263f17e202fd861d14aa7a5e6a539d13a62857c3 HEAD -- dados/ validador/ exemplos/
+git status --porcelain --untracked-files=all -- dados/ validador/ exemplos/</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span><strong>A Ponte — Central de Salas (MCP + A2A)</strong> · Hill Valley Tech · Documento interativo gerado a partir de <code>docs/PRD.md</code>, <code>MRTR.md</code>, <code>docs/F01–F09</code>, <code>docs/adrs/</code> e <code>exemplos/wire/</code>.</span>
+        <span>100% autocontido · Funciona offline · Sem dependências externas</span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ============================================================
+         0. UTILITIES (Syntax highlighting, copy, escaping)
+         ============================================================ */
+      const esc = (s) => String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+      function highlightJson(obj) {
+        const text = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+        return esc(text).replace(
+          /("(\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
+          (m) => {
+            if (m.startsWith('"')) {
+              return m.endsWith(":") ? `<span class="jk">${m}</span>` : `<span class="js">${m}</span>`;
+            }
+            if (/^(true|false|null)$/.test(m)) return `<span class="jb">${m}</span>`;
+            return `<span class="jn">${m}</span>`;
+          }
+        );
+      }
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-copy-target]");
+        if (!btn) return;
+        const target = document.getElementById(btn.dataset.copyTarget);
+        if (!target) return;
+        navigator.clipboard?.writeText(target.textContent).then(() => {
+          const prev = btn.textContent;
+          btn.textContent = "✓ Copiado";
+          setTimeout(() => (btn.textContent = prev), 1400);
+        });
+      });
+
+      /* ============================================================
+         1. THEME TOGGLE (Modern Web Guidance two-state override)
+         ============================================================ */
+      const metaScheme = document.querySelector('meta[name="color-scheme"]');
+      const themeBtn = document.getElementById("themeToggle");
+      const mqDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+      function applySchemeFromStorage() {
+        try {
+          metaScheme.content = localStorage.getItem("color-scheme") ?? "light dark";
+        } catch {
+          metaScheme.content = "light dark";
+        }
+      }
+
+      themeBtn.addEventListener("click", () => {
+        let stored = null;
+        try { stored = localStorage.getItem("color-scheme"); } catch {}
+        const sys = mqDark.matches ? "dark" : "light";
+        const rendered = stored === "light" || stored === "dark" ? stored : sys;
+        const target = rendered === "dark" ? "light" : "dark";
+        if (target === sys) {
+          try { localStorage.removeItem("color-scheme"); } catch {}
+          metaScheme.content = "light dark";
+        } else {
+          try { localStorage.setItem("color-scheme", target); } catch {}
+          metaScheme.content = target;
+        }
+      });
+
+      window.addEventListener("storage", (e) => {
+        if (e.key === "color-scheme") applySchemeFromStorage();
+      });
+
+      /* Mobile sidebar toggle */
+      const menuToggle = document.getElementById("menuToggle");
+      const sidebar = document.getElementById("sidebarNav");
+      menuToggle.addEventListener("click", () => {
+        const open = sidebar.classList.toggle("open");
+        menuToggle.setAttribute("aria-expanded", String(open));
+      });
+      sidebar.addEventListener("click", (e) => {
+        if (e.target.closest("a") && sidebar.classList.contains("open")) {
+          sidebar.classList.remove("open");
+          menuToggle.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      /* ============================================================
+         2. SCROLL PROGRESS FALLBACK & SCROLLSPY (Modern Web Guidance)
+         ============================================================ */
+      if (!CSS.supports("animation-timeline", "scroll()")) {
+        const bar = document.getElementById("progress");
+        const onScroll = () => {
+          const max = document.documentElement.scrollHeight - window.innerHeight;
+          const pct = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+          bar.style.transform = `scaleX(${pct})`;
+        };
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+      }
+
+      const tocLinks = [...document.querySelectorAll(".toc a")];
+      const sections = [...document.querySelectorAll("main section.doc-section")];
+
+      if (CSS.supports("scroll-target-group: auto")) {
+        const syncAria = () => {
+          const curr = document.querySelector(".toc a:target-current");
+          tocLinks.forEach((l) => l.setAttribute("aria-current", l === curr ? "true" : "false"));
+        };
+        syncAria();
+        document.addEventListener("scrollend", syncAria);
+      } else {
+        const obs = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((en) => {
+              if (!en.isIntersecting) return;
+              const id = en.target.id;
+              tocLinks.forEach((l) => {
+                const active = l.getAttribute("href") === `#${id}`;
+                l.classList.toggle("target-current", active);
+                l.setAttribute("aria-current", String(active));
+              });
+            });
+          },
+          { rootMargin: "-30% 0px -60% 0px", threshold: 0 }
+        );
+        sections.forEach((s) => obs.observe(s));
+      }
+
+      /* ============================================================
+         3. GENERIC ACCESSIBLE TABS + EXPAND/COLLAPSE ALL ACCORDIONS
+         ============================================================ */
+      document.querySelectorAll("[data-tabs]").forEach((container) => {
+        const tabs = [...container.querySelectorAll('[role="tab"]')];
+        const selectTab = (tab, focus = false) => {
+          tabs.forEach((t) => {
+            const on = t === tab;
+            t.setAttribute("aria-selected", String(on));
+            t.toggleAttribute("focusgroupstart", on);
+            if (t.dataset.panel) {
+              const p = document.getElementById(t.dataset.panel);
+              if (p) {
+                if (on) {
+                  p.hidden = false;
+                  p.setAttribute("tabindex", "0");
+                } else {
+                  p.hidden = "until-found";
+                  p.removeAttribute("tabindex");
+                }
+              }
+            }
+          });
+          tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+          if (focus) tab.focus();
+          if (tab.dataset.seq !== undefined) {
+            loadSequence(Number(tab.dataset.seq));
+          }
+        };
+
+        tabs.forEach((tab, idx) => {
+          tab.addEventListener("click", () => selectTab(tab));
+          tab.addEventListener("keydown", (e) => {
+            let next = null;
+            if (e.key === "ArrowRight") next = tabs[(idx + 1) % tabs.length];
+            else if (e.key === "ArrowLeft") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+            else if (e.key === "Home") next = tabs[0];
+            else if (e.key === "End") next = tabs[tabs.length - 1];
+            if (next) {
+              e.preventDefault();
+              selectTab(next, true);
+            }
+          });
+        });
+
+        container.querySelectorAll('[role="tabpanel"]').forEach((panel) => {
+          panel.addEventListener("beforematch", () => {
+            const tab = document.getElementById(panel.getAttribute("aria-labelledby"));
+            if (tab) selectTab(tab);
+          });
+        });
+      });
+
+      document.querySelectorAll("[data-toggle-all]").forEach((btn) => {
+        const acc = document.getElementById(btn.dataset.toggleAll);
+        const sync = () => {
+          const visible = [...acc.querySelectorAll(":scope > details:not([hidden])")];
+          const allOpen = visible.length > 0 && visible.every((d) => d.open);
+          btn.setAttribute("aria-expanded", String(allOpen));
+        };
+        btn.addEventListener("click", () => {
+          const expand = btn.getAttribute("aria-expanded") !== "true";
+          acc.querySelectorAll(":scope > details:not([hidden])").forEach((d) => (d.open = expand));
+          sync();
+        });
+        acc.addEventListener("toggle", sync, { capture: true });
+      });
+
+      /* ============================================================
+         4. INITIAL DATA & VISUAL SCHEDULE
+         ============================================================ */
+      const SALAS = [
+        { id: "sala-aquario", nome: "Aquario", capacidade: 4, recursos: ["tv"] },
+        { id: "sala-porao", nome: "Porao", capacidade: 6, recursos: ["quadro"] },
+        { id: "sala-garagem", nome: "Garagem", capacidade: 12, recursos: ["tv", "quadro"] },
+        { id: "sala-fusca", nome: "Fusca", capacidade: 12, recursos: ["tv"] },
+        { id: "sala-mirante", nome: "Mirante", capacidade: 20, recursos: ["tv", "quadro", "camera"] },
+      ];
+
+      const INITIAL_RESERVAS = [
+        { id: "res-0001", sala: "sala-garagem", inicio: "14:00", fim: "15:00", responsavel: "Marty", inicial: true },
+        { id: "res-0002", sala: "sala-fusca", inicio: "16:00", fim: "17:00", responsavel: "Jennifer", inicial: true },
+      ];
+
+      function toMinutes(hhmm) {
+        const [h, m] = hhmm.split(":").map(Number);
+        return h * 60 + m;
+      }
+
+      function renderSchedule(reservas) {
+        const el = document.getElementById("initialSchedule");
+        el.innerHTML = SALAS.map((s) => {
+          const slots = reservas
+            .filter((r) => r.sala === s.id)
+            .map((r) => {
+              const left = ((toMinutes(r.inicio) - 480) / 720) * 100;
+              const width = ((toMinutes(r.fim) - toMinutes(r.inicio)) / 720) * 100;
+              const cls = r.inicial ? "slot-initial" : "slot-new";
+              return `<div class="slot-block ${cls}" style="left:${left}%;width:${width}%" title="${esc(r.id)} · ${esc(r.responsavel)} (${r.inicio}–${r.fim})">${esc(r.id)} · ${esc(r.responsavel)} (${r.inicio}–${r.fim})</div>`;
+            })
+            .join("");
+          return `
+            <div class="room-row">
+              <div class="room-info">
+                <span class="room-name">${esc(s.nome)} <code style="font-size:0.73rem;">${esc(s.id)}</code></span>
+                <span class="room-meta">cap. ${s.capacidade} · ${s.recursos.join(", ")}</span>
+              </div>
+              <div class="timeline-track">${slots}</div>
+            </div>`;
+        }).join("");
+      }
+
+      /* ============================================================
+         5. INTERACTIVE A2A <-> MCP SIMULATOR
+         ============================================================ */
+      const sim = {
+        reservas: structuredClone(INITIAL_RESERVAS),
+        nextResNum: 3,
+        rpcId: 1,
+        a2aId: 1,
+        mcpInstance: 1,
+        mcpSecret: "key-v1-a8f3...",
+        task: null,
+        pausa: null,
+        wireLog: [],
+        stderrLog: [{ evento: "pronto", porta: 7301, endpoint: "/mcp" }],
+      };
+
+      const randHex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+
+      function simLogWire(line) {
+        sim.wireLog.push(line);
+        document.getElementById("simWireLog").innerHTML = sim.wireLog.map(esc).join("\n");
+        const pre = document.getElementById("simWireLog");
+        pre.scrollTop = pre.scrollHeight;
+      }
+
+      function simLogStderr(obj) {
+        sim.stderrLog.push(obj);
+        const pre = document.getElementById("simStderrLog");
+        pre.textContent = sim.stderrLog.map((o) => JSON.stringify(o)).join("\n");
+        pre.scrollTop = pre.scrollHeight;
+      }
+
+      function updateSimUI() {
+        renderSchedule(sim.reservas);
+        document.getElementById("simMcpInstance").textContent = `MCP Instância #${sim.mcpInstance} (${sim.mcpSecret})`;
+        document.getElementById("simPublicJson").innerHTML = sim.task
+          ? highlightJson(sim.task)
+          : '{ "status": "Envie um pedido acima" }';
+        document.getElementById("simPrivateJson").innerHTML = sim.pausa
+          ? highlightJson(sim.pausa)
+          : "null // Nenhuma pausa privada ativa";
+
+        const state = sim.task?.status?.state?.replace("TASK_STATE_", "") || "";
+        document.querySelectorAll("#simFsm .fsm-node").forEach((n) => {
+          n.className = "fsm-node";
+          const st = n.dataset.st;
+          if (state === st) {
+            if (st === "INPUT_REQUIRED") n.classList.add("state-paused");
+            else if (st === "COMPLETED") n.classList.add("state-ok");
+            else if (st === "FAILED") n.classList.add("state-err");
+            else if (st === "CANCELED") n.classList.add("state-cancel");
+            else n.classList.add("active");
+          } else if (state && (st === "SUBMITTED" || st === "WORKING")) {
+            n.classList.add("active");
+          }
+        });
+
+        const panel = document.getElementById("simPausePanel");
+        if (sim.pausa && state === "INPUT_REQUIRED") {
+          panel.hidden = false;
+          document.getElementById("simPauseLine").textContent = `alternativas: ${sim.pausa.alternativas.join(", ")}`;
+          const btns = document.getElementById("simChoiceBtns");
+          btns.innerHTML =
+            sim.pausa.alternativas
+              .map(
+                (alt) =>
+                  `<button type="button" class="btn-primary" data-sim-choose="${esc(alt)}">✓ escolha=${esc(alt)}</button>`
+              )
+              .join("") +
+            `<button type="button" class="btn-secondary" data-sim-choose="recusar">⊘ escolha=recusar</button>`;
+        } else {
+          panel.hidden = true;
+        }
+      }
+
+      function hasConflict(sala, ini, fim) {
+        const a = toMinutes(ini), b = toMinutes(fim);
+        return sim.reservas.filter((r) => r.sala === sala && a < toMinutes(r.fim) && toMinutes(r.inicio) < b);
+      }
+
+      function calcAlternatives(salaId, ini, fim) {
+        const target = SALAS.find((s) => s.id === salaId);
+        if (!target) return [];
+        return SALAS.filter((s) => s.id !== salaId && s.capacidade >= target.capacidade && hasConflict(s.id, ini, fim).length === 0)
+          .sort((a, b) => a.capacidade - b.capacidade || a.id.localeCompare(b.id))
+          .slice(0, 3)
+          .map((s) => s.id);
+      }
+
+      function validatePolicy(salaId, ini, fim) {
+        if (!SALAS.some((s) => s.id === salaId)) return `Sala inexistente: ${salaId}`;
+        const a = toMinutes(ini), b = toMinutes(fim);
+        if (b <= a) return "Intervalo invalido: fim deve ser posterior a inicio";
+        if (a < 480 || b > 1200) return "Fora da janela de uso: a politica permite reservas entre 08:00 e 20:00";
+        if (b - a > 120) return "Duracao acima do limite: a politica permite no maximo 2 horas";
+        return null;
+      }
+
+      function simStartReservation() {
+        const sala = document.getElementById("simSala").value;
+        const ini = document.getElementById("simInicio").value;
+        const fim = document.getElementById("simFim").value;
+        const resp = document.getElementById("simResp").value.trim() || "Marty";
+        const cap = document.getElementById("simCap").value;
+
+        const traceId = randHex(32);
+        const traceparent = `00-${traceId}-${randHex(16)}-01`;
+        const taskId = `task-${randHex(8)}`;
+        const ctxId = `ctx-${randHex(8)}`;
+        const isoIni = `2026-11-03T${ini}:00-03:00`;
+        const isoFim = `2026-11-03T${fim}:00-03:00`;
+        const cmd = `reservar sala=${sala} inicio=${isoIni} fim=${isoFim} responsavel=${resp}`;
+        const a2aReqId = sim.a2aId++;
+
+        sim.pausa = null;
+        sim.task = {
+          id: taskId,
+          contextId: ctxId,
+          status: { state: "TASK_STATE_WORKING", message: null },
+          history: [{ role: "ROLE_USER", text: cmd }],
+          artifacts: [],
+        };
+
+        simLogWire(`\n=== [A2A #${a2aReqId}] POST /a2a SendMessage (trace-id: ${traceId.slice(0, 12)}…) ===`);
+        simLogWire(`  text: "${cmd}"`);
+
+        // 1. tools/list
+        const idList = `mcp-${sim.rpcId++}`;
+        simLogWire(`  → [MCP ${idList}] POST /mcp tools/list (Mcp-Method: tools/list)`);
+        simLogStderr({ evento: "chamada", method: "tools/list", id: idList, traceparent });
+
+        // 2. resources/read
+        const idPol = `mcp-${sim.rpcId++}`;
+        simLogWire(`  → [MCP ${idPol}] POST /mcp resources/read (Mcp-Name: politica://uso) → versao: 2026-11-01`);
+        simLogStderr({ evento: "chamada", method: "resources/read", id: idPol, traceparent });
+
+        // 3. tools/call reservar_sala
+        const idCall = `mcp-${sim.rpcId++}`;
+        simLogWire(`  → [MCP ${idCall}] POST /mcp tools/call reservar_sala (caps: ${cap === "form" ? "elicitation.form" : "{}"})`);
+        simLogStderr({ evento: "chamada", method: "tools/call", id: idCall, traceparent });
+
+        const polErr = validatePolicy(sala, ini, fim);
+        if (polErr) {
+          simLogWire(`  ← [MCP ${idCall}] HTTP 200 complete isError:true → "${polErr}"`);
+          sim.task.status = { state: "TASK_STATE_FAILED", message: { role: "ROLE_AGENT", text: polErr } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: polErr });
+          updateSimUI();
+          return;
+        }
+
+        const conflitos = hasConflict(sala, ini, fim);
+        if (conflitos.length === 0) {
+          const resId = `res-${String(sim.nextResNum++).padStart(4, "0")}`;
+          sim.reservas.push({ id: resId, sala, inicio: ini, fim, responsavel: resp, inicial: false });
+          const msg = `Reserva ${resId} confirmada na ${sala}.`;
+          simLogWire(`  ← [MCP ${idCall}] HTTP 200 complete reservado:true (${resId} em ${sala})`);
+          sim.task.status = { state: "TASK_STATE_COMPLETED", message: { role: "ROLE_AGENT", text: msg } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: msg });
+          sim.task.artifacts = [{
+            name: "reserva",
+            data: { reserva: resId, sala, inicio: isoIni, fim: isoFim, responsavel: resp, politica: "2026-11-01" },
+          }];
+          updateSimUI();
+          return;
+        }
+
+        // Conflict detected!
+        const alts = calcAlternatives(sala, ini, fim);
+        if (alts.length === 0) {
+          const msg = "Sem alternativas disponiveis no intervalo";
+          simLogWire(`  ← [MCP ${idCall}] HTTP 200 complete isError:true → "${msg}"`);
+          sim.task.status = { state: "TASK_STATE_FAILED", message: { role: "ROLE_AGENT", text: msg } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: msg });
+          updateSimUI();
+          return;
+        }
+
+        if (cap !== "form") {
+          simLogWire(`  ← [MCP ${idCall}] HTTP 400 JSON-RPC -32021 requiredCapabilities: {"elicitation":{"form":{}}}`);
+          const msg = "MCP -32021: Capacidade obrigatória ausente no cliente.";
+          sim.task.status = { state: "TASK_STATE_FAILED", message: { role: "ROLE_AGENT", text: msg } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: msg });
+          updateSimUI();
+          return;
+        }
+
+        // Emit MRTR input_required!
+        const token = `v1.AEAD_${sim.mcpSecret.slice(0, 6)}_${randHex(24)}`;
+        simLogWire(`  ← [MCP ${idCall}] HTTP 200 resultType:"input_required" enum:${JSON.stringify(alts)} requestState:"${token.slice(0, 22)}…"`);
+        const pauseText = `alternativas: ${alts.join(", ")}`;
+        sim.pausa = {
+          argumentos: { sala, inicio: isoIni, fim: isoFim, responsavel: resp, _ini: ini, _fim: fim },
+          chave: "escolha_de_sala",
+          alternativas: alts,
+          request_state: token,
+          _seladoComChave: sim.mcpSecret,
+          traceparent,
+          politica: "2026-11-01",
+        };
+        sim.task.status = { state: "TASK_STATE_INPUT_REQUIRED", message: { role: "ROLE_AGENT", text: pauseText } };
+        sim.task.history.push({ role: "ROLE_AGENT", text: pauseText });
+        simLogWire(`  ⇐ [A2A #${a2aReqId}] TASK_STATE_INPUT_REQUIRED → "${pauseText}" (requestState mantido privado)`);
+        updateSimUI();
+      }
+
+      function simContinue(escolha) {
+        if (!sim.pausa || !sim.task) return;
+        const a2aReqId = sim.a2aId++;
+        const text = `escolha=${escolha}`;
+        simLogWire(`\n=== [A2A #${a2aReqId}] POST /a2a SendMessage (taskId: ${sim.task.id}) ===`);
+        simLogWire(`  text: "${text}"`);
+        sim.task.history.push({ role: "ROLE_USER", text });
+
+        if (escolha !== "recusar" && !sim.pausa.alternativas.includes(escolha)) {
+          const pauseText = `alternativas: ${sim.pausa.alternativas.join(", ")}`;
+          simLogWire(`  ↳ Escolha fora do enum! Agente repete pausa SEM chamar o MCP.`);
+          sim.task.status = { state: "TASK_STATE_INPUT_REQUIRED", message: { role: "ROLE_AGENT", text: pauseText } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: pauseText });
+          updateSimUI();
+          return;
+        }
+
+        const idRetry = `mcp-${sim.rpcId++}`;
+        const action = escolha === "recusar" ? "decline" : "accept";
+        simLogWire(`  → [MCP ${idRetry}] RETRY POST /mcp tools/call (novo id, mesmo trace-id, action:${action}, requestState intacto)`);
+        simLogStderr({ evento: "chamada", method: "tools/call", id: idRetry, traceparent: sim.pausa.traceparent });
+
+        // Validate requestState secret / TTL
+        if (sim.pausa._seladoComChave !== sim.mcpSecret) {
+          simLogWire(`  ← [MCP ${idRetry}] HTTP 400 JSON-RPC -32602 (Invalid or expired requestState) — Fail-Closed!`);
+          const msg = "MCP -32602: Parâmetros inválidos ou retomada rejeitada.";
+          sim.task.status = { state: "TASK_STATE_FAILED", message: { role: "ROLE_AGENT", text: msg } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: msg });
+          sim.pausa = null;
+          updateSimUI();
+          return;
+        }
+
+        if (action === "decline") {
+          simLogWire(`  ← [MCP ${idRetry}] HTTP 200 complete isError:false reservado:false motivo:"recusado"`);
+          const msg = "Reserva cancelada a pedido do usuario.";
+          sim.task.status = { state: "TASK_STATE_CANCELED", message: { role: "ROLE_AGENT", text: msg } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: msg });
+          sim.pausa = null;
+          updateSimUI();
+          return;
+        }
+
+        // Revalidate availability before writing
+        const { _ini, _fim, inicio, fim, responsavel } = sim.pausa.argumentos;
+        if (hasConflict(escolha, _ini, _fim).length > 0) {
+          const msg = `Sala escolhida indisponivel: ${escolha} deixou de estar disponivel no intervalo`;
+          simLogWire(`  ← [MCP ${idRetry}] HTTP 200 complete isError:true → "${msg}"`);
+          sim.task.status = { state: "TASK_STATE_FAILED", message: { role: "ROLE_AGENT", text: msg } };
+          sim.task.history.push({ role: "ROLE_AGENT", text: msg });
+          sim.pausa = null;
+          updateSimUI();
+          return;
+        }
+
+        const resId = `res-${String(sim.nextResNum++).padStart(4, "0")}`;
+        sim.reservas.push({ id: resId, sala: escolha, inicio: _ini, fim: _fim, responsavel, inicial: false });
+        const msg = `Reserva ${resId} confirmada na ${escolha}.`;
+        simLogWire(`  ← [MCP ${idRetry}] HTTP 200 complete reservado:true (${resId} em ${escolha}) na Instância #${sim.mcpInstance}`);
+        sim.task.status = { state: "TASK_STATE_COMPLETED", message: { role: "ROLE_AGENT", text: msg } };
+        sim.task.history.push({ role: "ROLE_AGENT", text: msg });
+        sim.task.artifacts = [{
+          name: "reserva",
+          data: { reserva: resId, sala: escolha, inicio, fim, responsavel, politica: sim.pausa.politica },
+        }];
+        sim.pausa = null;
+        updateSimUI();
+      }
+
+      document.getElementById("simSend").addEventListener("click", simStartReservation);
+      document.getElementById("simChoiceBtns").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-sim-choose]");
+        if (b) simContinue(b.dataset.simChoose);
+      });
+      document.getElementById("simInvalidChoice").addEventListener("click", () => simContinue("sala-aquario"));
+      document.getElementById("simRestartSameKey").addEventListener("click", () => {
+        sim.mcpInstance++;
+        sim.reservas = structuredClone(INITIAL_RESERVAS);
+        sim.nextResNum = 3;
+        simLogWire(`\n↻ [INFRA] Servidor MCP reiniciado → Instância #${sim.mcpInstance} (MESMA REQUEST_STATE_SECRET, agenda restaurada). Task no agente segue pausada!`);
+        simLogStderr({ evento: "pronto", porta: 7301, endpoint: "/mcp", instancia: sim.mcpInstance });
+        updateSimUI();
+      });
+      document.getElementById("simRestartDiffKey").addEventListener("click", () => {
+        sim.mcpInstance++;
+        sim.mcpSecret = `key-v${sim.mcpInstance}-${randHex(4)}...`;
+        sim.reservas = structuredClone(INITIAL_RESERVAS);
+        sim.nextResNum = 3;
+        simLogWire(`\n⚡ [INFRA] Servidor MCP reiniciado com NOVA chave (${sim.mcpSecret}) ou TTL > 900s! Próxima retomada falhará com -32602.`);
+        simLogStderr({ evento: "pronto", porta: 7301, endpoint: "/mcp", instancia: sim.mcpInstance });
+        updateSimUI();
+      });
+      document.getElementById("simResetAll").addEventListener("click", () => {
+        sim.reservas = structuredClone(INITIAL_RESERVAS);
+        sim.nextResNum = 3;
+        sim.task = null;
+        sim.pausa = null;
+        sim.wireLog = [];
+        sim.stderrLog = [{ evento: "pronto", porta: 7301, endpoint: "/mcp" }];
+        document.getElementById("simWireLog").textContent = "// Agenda e simulador reiniciados.";
+        document.getElementById("simStderrLog").textContent = JSON.stringify(sim.stderrLog[0]);
+        updateSimUI();
+      });
+      document.getElementById("simClearLog").addEventListener("click", () => {
+        sim.wireLog = [];
+        document.getElementById("simWireLog").textContent = "// Log limpo.";
+      });
+      document.getElementById("simPresetLivre").addEventListener("click", () => {
+        document.getElementById("simSala").value = "sala-porao";
+        document.getElementById("simInicio").value = "09:00";
+        document.getElementById("simFim").value = "10:00";
+        document.getElementById("simResp").value = "Doc";
+        document.getElementById("simCap").value = "form";
+        simStartReservation();
+      });
+      document.getElementById("simPresetConflito").addEventListener("click", () => {
+        document.getElementById("simSala").value = "sala-garagem";
+        document.getElementById("simInicio").value = "14:00";
+        document.getElementById("simFim").value = "15:00";
+        document.getElementById("simResp").value = "Marty";
+        document.getElementById("simCap").value = "form";
+        simStartReservation();
+      });
+      document.getElementById("simPresetErro").addEventListener("click", () => {
+        document.getElementById("simSala").value = "sala-aquario";
+        document.getElementById("simInicio").value = "09:00";
+        document.getElementById("simFim").value = "12:00";
+        document.getElementById("simResp").value = "Doc";
+        document.getElementById("simCap").value = "form";
+        simStartReservation();
+      });
+      updateSimUI();
+
+      /* ============================================================
+         6. FEATURES F01-F09 DATA + INTERACTIVE DAG SVG
+         ============================================================ */
+      const FEATURES = [
+        {
+          id: "F01", wave: 1, group: "mcp", name: "Fundação do Projeto e Carga de Dados do Domínio",
+          deps: [], x: 40, y: 105,
+          files: ["servidor-mcp/servidor.py", "servidor-mcp/dominio.py", "agente/agente_salas.py", "*/pyproject.toml", "*/uv.lock"],
+          consumes: "Variáveis de ambiente (REQUEST_STATE_SECRET, MCP_PORT, AGENTE_PORT, MCP_URL) e leitura somente-leitura de dados/.",
+          provides: "ConfigMCP, ConfigAgente, logger JSON em stderr, instância Dados (5 salas, 2 reservas, política 2026-11-01 e gerador res-NNNN).",
+          bullets: [
+            "Dois projetos uv independentes (Python 3.10+, mcp==2.0.0), zero dependências de LLM.",
+            "Validação fail-fast de REQUEST_STATE_SECRET (hexadecimal em pares, >= 32 bytes decodificados, sem default e nunca impresso em log).",
+            "Emissão de eventos JSON exclusivamente em stderr (stdout vazio), anunciando {\"evento\":\"pronto\", ...}."
+          ],
+          checks: "Base para F02–F09"
+        },
+        {
+          id: "F02", wave: 2, group: "mcp", name: "Transporte Streamable HTTP Stateless e Contrato MCP Base",
+          deps: ["F01"], x: 145, y: 40,
+          files: ["servidor-mcp/transporte.py", "servidor-mcp/servidor.py"],
+          consumes: "F01 (ConfigMCP e registrar em stderr).",
+          provides: "POST /mcp stateless, pré-validação ASGI de Origin/Host/_meta/espelhos, server/discover e Registro extensível de tools/resources.",
+          bullets: [
+            "Server do SDK mcp==2.0.0 com stateless_http=True e json_response=True (revisão 2026-07-28).",
+            "Pré-validação ASGI fecha o caminho legado: exige protocolVersion e clientCapabilities em _meta (-32602 / HTTP 400) e headers espelhados (-32020).",
+            "Registra cada chamada no stderr com method, id e traceparent, inclusive requisições rejeitadas."
+          ],
+          checks: "Validador 04, 05, 06"
+        },
+        {
+          id: "F03", wave: 3, group: "mcp", name: "Ferramentas de Consulta e Resource da Política de Uso",
+          deps: ["F01", "F02"], x: 265, y: 165,
+          files: ["servidor-mcp/consultas.py"],
+          consumes: "F01 (Dados) e F02 (Registro HTTP stateless).",
+          provides: "tools/list (schemas Pydantic), listar_salas, consultar_disponibilidade, politica://uso e validadores validar_intervalo / buscar_conflitos.",
+          bullets: [
+            "Schemas gerados via Pydantic (ListaDeSalas, Disponibilidade, ReservaOut) idênticos ao exemplo 01.",
+            "Validação determinística no fuso fixo -03:00: sala existente, fim > inicio, janela 08:00–20:00, duração <= 2h; intervalos adjacentes e datas passadas permitidos.",
+            "resources/read de politica://uso retorna text/markdown (2026-11-01); URI inexistente retorna -32602."
+          ],
+          checks: "Validador 01, 02, 03, 07, 08, 10, 11, 12"
+        },
+        {
+          id: "F04", wave: 4, group: "mcp", name: "Ferramenta de Reserva de Sala no Caminho Livre",
+          deps: ["F01", "F02", "F03"], x: 385, y: 40,
+          files: ["servidor-mcp/reservas.py", "servidor-mcp/consultas.py"],
+          consumes: "F01 (Dados/proximo_id), F02 (Registro) e F03 (validar_intervalo, buscar_conflitos).",
+          provides: "criar_reserva em memória, resposta ReservaOut completa e gancho injetável ao_conflitar para F05.",
+          bullets: [
+            "Gera IDs sequenciais res-0003 em diante e persiste imediatamente em Dados.reservas durante a vida do processo.",
+            "Retorna structuredContent + content[0].text com JSON idêntico (reservado: true, politica: 2026-11-01, motivo: null).",
+            "Reutiliza 100% das mensagens exatas ERRO_* de F03 antes de tocar na agenda."
+          ],
+          checks: "Validador 09"
+        },
+        {
+          id: "F05", wave: 5, group: "mcp", name: "Ciclo MRTR Stateless e Proteção Criptográfica de requestState",
+          deps: ["F01", "F02", "F04"], x: 505, y: 165,
+          files: ["servidor-mcp/mrtr.py", "servidor-mcp/transporte.py", "servidor-mcp/reservas.py"],
+          consumes: "F01 (chave REQUEST_STATE_SECRET, Dados), F02 (clientCapabilities) e F04 (criar_reserva, gancho ao_conflitar).",
+          provides: "Contrato MRTR completo (input_required + elicitation form + retry accept/decline/cancel) e proteção AEAD com TTL 900s.",
+          bullets: [
+            "Calcula até 3 alternativas com capacidade >= sala pedida, ordenadas por (capacidade, id). Sem opções → isError: true.",
+            "Sem capability elicitation.form → HTTP 400 + JSON-RPC -32021 com data.requiredCapabilities.",
+            "RequestStateBoundary (AES-256-GCM + HKDF-SHA256, TTL=900s, audience='central-de-salas') valida fail-closed e sobrevive a reinício do MCP."
+          ],
+          checks: "Validador 13–20 + Passo 11, 12, 13"
+        },
+        {
+          id: "F06", wave: 6, group: "a2a", name: "Agente como Host MCP e Propagação de traceparent",
+          deps: ["F01", "F03", "F05"], x: 625, y: 40,
+          files: ["agente/host_mcp.py"],
+          consumes: "F01 (MCP_URL), F03 (tools/list, politica://uso) e F05 (reservar_sala com MRTR).",
+          provides: "HostMCP (reservar / retomar), tipos imutáveis Completo, Pausa e FalhaMCP com prazo total de 20 s.",
+          bullets: [
+            "Comunicação estritamente por HTTP (httpx2 + mcp.types), sem importar nenhum módulo do servidor.",
+            "Executa tools/list e resources/read (politica://uso) em cada pedido inicial, sem callback automático de elicitação.",
+            "Propaga traceparent original em todas as chamadas (inclusive retry), gera novo id JSON-RPC por POST e nunca repete escrita incerta."
+          ],
+          checks: "Passos 5 e 6 (stderr/traceparent)"
+        },
+        {
+          id: "F07", wave: 7, group: "a2a", name: "Agente como Servidor A2A v1.0 e Máquina de Estados de Tasks",
+          deps: ["F01", "F06"], x: 740, y: 165,
+          files: ["agente/a2a.py", "agente/tarefas.py", "agente/agente_salas.py"],
+          consumes: "F01 (ConfigAgente) e F06 (HostMCP).",
+          provides: "Agent Card (/.well-known/agent-card.json), POST /a2a (SendMessage e GetTask), máquina de estados e artifact reserva.",
+          bullets: [
+            "SendMessage devolve Task em result.task; GetTask devolve diretamente em result (conforme a2a.proto v1.0).",
+            "Aceita A2A-Version: 1.0 (recusa outras com -32009) e tolera ausência do header para compatibilidade com o starter.",
+            "Parser determinístico por regex, transições SUBMITTED → WORKING → estado final/pausa, e bloqueio definitivo de estados terminais."
+          ],
+          checks: "Validador 21–26, 31, 35"
+        },
+        {
+          id: "F08", wave: 8, group: "a2a", name: "A Ponte: Costura MRTR com TASK_STATE_INPUT_REQUIRED",
+          deps: ["F06", "F07"], x: 840, y: 40,
+          files: ["agente/a2a.py", "agente/tarefas.py", "agente/host_mcp.py", "agente/tests/test_ponte*.py"],
+          consumes: "F06 (Pausa/retomar) e F07 (Tarefas/A2A).",
+          provides: "Fluxo integrado fim a fim com isolamento concorrente por taskId, sigilo de requestState e proteção contra surrogates UTF-8.",
+          bullets: [
+            "Emite exatamente 'alternativas: <ids>' na ordem do enum; escolha inválida repete a linha sem chamar o MCP.",
+            "Isola múltiplas Tasks pausadas simultaneamente em Tarefas._pausas[taskId]; zero vazamento do token em qualquer resposta.",
+            "Corpo JSON com surrogate isolado (\\ud800) é rejeitado com -32700 (HTTP 400) preservando a pausa íntegra."
+          ],
+          checks: "Validador 27–30, 32, 33, 34, 36"
+        },
+        {
+          id: "F09", wave: 9, group: "e2e", name: "Conformidade End-to-End e Documentação de Entrega",
+          deps: ["F05", "F08"], x: 840, y: 175,
+          files: ["README.md", "agente/tests/test_conformidade_e2e.py", "agente/tests/test_fundacao.py"],
+          consumes: "F05 (proteção AEAD/restart) e F08 (ponte completa).",
+          provides: "README.md de entrega (4 seções + saída 36/36), auditoria estática/Git, 13 passos automatizados e teste de clone limpo local.",
+          bullets: [
+            "Prova F05 + F08 → F09: pausa via A2A, reinício isolado do MCP na mesma porta/chave, retomada concluída e confirmada no GetTask.",
+            "Audita AST contra imports cruzados, ausência de pacotes LLM nos locks, zero segredos hardcoded e git diff zero em dados/, validador/, exemplos/.",
+            "Clona HEAD em diretório temporário limpo, roda uv sync --locked e comprova 36/36 PASS."
+          ],
+          checks: "36/36 Validador + 13 Passos + 103 unittest"
+        },
+      ];
+
+      function renderDag() {
+        const svg = document.getElementById("dagSvg");
+        const colorVar = { mcp: "var(--mcp)", a2a: "var(--a2a)", e2e: "var(--ok)" };
+        const softVar = { mcp: "var(--mcp-soft)", a2a: "var(--a2a-soft)", e2e: "var(--ok-soft)" };
+        const byId = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
+
+        let edges = "";
+        FEATURES.forEach((f) => {
+          f.deps.forEach((dId) => {
+            const d = byId[dId];
+            const x1 = d.x + 88, y1 = d.y + 28;
+            const x2 = f.x, y2 = f.y + 28;
+            const mx = (x1 + x2) / 2;
+            edges += `<path class="dag-edge" data-from="${dId}" data-to="${f.id}" d="M${x1} ${y1} C${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="var(--border-strong)" stroke-width="1.8" marker-end="url(#dagArrow)"/>`;
+          });
+        });
+
+        const nodes = FEATURES.map((f) => `
+          <g class="svg-node" data-dag-id="${f.id}" tabindex="0" role="button" aria-label="${f.id}: ${esc(f.name)}">
+            <rect x="${f.x}" y="${f.y}" width="88" height="56" rx="10" fill="${softVar[f.group]}" stroke="${colorVar[f.group]}" stroke-width="2"/>
+            <text x="${f.x + 44}" y="${f.y + 22}" text-anchor="middle" fill="${colorVar[f.group]}" font-family="var(--font-mono)" font-size="13" font-weight="800">${f.id}</text>
+            <text x="${f.x + 44}" y="${f.y + 40}" text-anchor="middle" fill="var(--ink)" font-size="10.2" font-weight="600">Wave ${f.wave} ✓</text>
+          </g>
+        `).join("");
+
+        svg.innerHTML = `
+          <defs>
+            <marker id="dagArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--border-strong)"/>
+            </marker>
+            <marker id="dagArrowHi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--a2a)"/>
+            </marker>
+          </defs>
+          ${edges}
+          ${nodes}
+        `;
+
+        const selectDagNode = (id) => {
+          const target = byId[id];
+          if (!target) return;
+          const upstream = new Set(target.deps);
+          const downstream = new Set(FEATURES.filter((x) => x.deps.includes(id)).map((x) => x.id));
+          const related = new Set([id, ...upstream, ...downstream]);
+
+          svg.querySelectorAll("[data-dag-id]").forEach((g) => {
+            const gid = g.dataset.dagId;
+            g.classList.toggle("dimmed", !related.has(gid));
+            g.classList.toggle("highlighted", gid === id);
+          });
+          svg.querySelectorAll(".dag-edge").forEach((p) => {
+            const active = p.dataset.to === id || p.dataset.from === id;
+            p.setAttribute("stroke", active ? "var(--a2a)" : "var(--border)");
+            p.setAttribute("stroke-width", active ? "2.6" : "1.2");
+            p.setAttribute("marker-end", active ? "url(#dagArrowHi)" : "url(#dagArrow)");
+          });
+
+          const det = document.getElementById(`feat-${id}`);
+          if (det) {
+            det.hidden = false;
+            det.open = true;
+            det.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        };
+
+        svg.addEventListener("click", (e) => {
+          const g = e.target.closest("[data-dag-id]");
+          if (g) selectDagNode(g.dataset.dagId);
+        });
+        svg.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            const g = e.target.closest("[data-dag-id]");
+            if (g) { e.preventDefault(); selectDagNode(g.dataset.dagId); }
+          }
+        });
+
+        document.getElementById("resetDagBtn").addEventListener("click", () => {
+          svg.querySelectorAll("[data-dag-id]").forEach((g) => g.classList.remove("dimmed", "highlighted"));
+          svg.querySelectorAll(".dag-edge").forEach((p) => {
+            p.setAttribute("stroke", "var(--border-strong)");
+            p.setAttribute("stroke-width", "1.8");
+            p.setAttribute("marker-end", "url(#dagArrow)");
+          });
+        });
+      }
+
+      function renderFeatures() {
+        const acc = document.getElementById("featuresAccordion");
+        const groupBadge = { mcp: "badge-mcp", a2a: "badge-a2a", e2e: "badge-ok" };
+        acc.innerHTML = FEATURES.map((f, i) => `
+          <details id="feat-${f.id}" data-group="${f.group}" ${i === 0 ? "open" : ""}>
+            <summary>
+              <span class="badge ${groupBadge[f.group]}">${f.id}</span>
+              <span>${esc(f.name)}</span>
+              <span class="summary-meta">
+                <span class="badge badge-ok">done</span>
+                <span class="badge badge-neutral">Wave ${f.wave}</span>
+              </span>
+            </summary>
+            <div class="details-body">
+              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-block:0.45rem 0.65rem;">
+                ${f.files.map((fl) => `<code>${esc(fl)}</code>`).join("")}
+              </div>
+              <p style="margin:0.35rem 0;"><strong>Consumes:</strong> ${esc(f.consumes)}</p>
+              <p style="margin:0.35rem 0;"><strong>Provides:</strong> ${esc(f.provides)}</p>
+              <ul>
+                ${f.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}
+              </ul>
+              <p style="margin:0.5rem 0 0;font-size:0.82rem;color:var(--ink-muted);"><strong>Cobertura de Aceite:</strong> ${esc(f.checks)}</p>
+            </div>
+          </details>
+        `).join("");
+
+        document.querySelectorAll("[data-feat-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const val = btn.dataset.featFilter;
+            document.querySelectorAll("[data-feat-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+            acc.querySelectorAll("details").forEach((d) => {
+              d.hidden = val !== "all" && d.dataset.group !== val;
+            });
+          });
+        });
+      }
+
+      /* ============================================================
+         7. INTERACTIVE ARCHITECTURE SVG
+         ============================================================ */
+      const ARCH_MODULES = {
+        cliente: {
+          title: "Cliente A2A / Validador (externo)",
+          badge: "badge-neutral",
+          desc: "Consome GET /.well-known/agent-card.json e POST /a2a (SendMessage e GetTask). Envia header W3C traceparent e comandos determinísticos no formato fixo. Nunca conhece o protocolo MCP nem vê requestState.",
+          adrs: "ADR-007, ADR-008, ADR-009"
+        },
+        a2a: {
+          title: "agente/a2a.py + agente/agente_salas.py (:7300)",
+          badge: "badge-a2a",
+          desc: "Adaptador HTTP/JSON-RPC 2.0 sobre Starlette + Uvicorn. Publica o Agent Card v1.0, valida A2A-Version (tolerando ausência para o starter), rejeita surrogates UTF-8 com -32700 (HTTP 400) e despacha SendMessage (result.task) e GetTask (result).",
+          adrs: "ADR-001, ADR-007"
+        },
+        tarefas: {
+          title: "agente/tarefas.py (Máquina de Estados & Pausa Privada)",
+          badge: "badge-a2a",
+          desc: "Mantém Tarefas._tarefas (público) separado de Tarefas._pausas (privado por taskId). Executa o parser determinístico (sem LLM), controla transições SUBMITTED → WORKING → INPUT_REQUIRED/COMPLETED/CANCELED/FAILED e impede reutilização de estados terminais.",
+          adrs: "ADR-003, ADR-008, ADR-009"
+        },
+        host: {
+          title: "agente/host_mcp.py (Cliente MCP Explícito)",
+          badge: "badge-a2a",
+          desc: "Comunica via httpx2 + mcp.types sem callback automático de elicitação. Em cada pedido inicial executa tools/list → resources/read (politica://uso) → tools/call dentro de prazo total de 20 s (anyio.fail_after). Propaga traceparent e gera novo id JSON-RPC no retry.",
+          adrs: "ADR-001, ADR-006"
+        },
+        transporte: {
+          title: "servidor-mcp/transporte.py + servidor.py (:7301)",
+          badge: "badge-mcp",
+          desc: "Camada ASGI _validar na entrada + mcp.server.Server (stateless_http=True, json_response=True) + middleware RequestStateBoundary (AES-256-GCM + HKDF, TTL 900s, audience='central-de-salas'). Valida Origin/Host/_meta/espelhos e registra JSON em stderr.",
+          adrs: "ADR-001, ADR-002, ADR-005"
+        },
+        consultas: {
+          title: "servidor-mcp/consultas.py + reservas.py",
+          badge: "badge-mcp",
+          desc: "Define schemas Pydantic (ListaDeSalas, Disponibilidade, ReservaOut), expõe listar_salas, consultar_disponibilidade, politica://uso e reservar_sala. Centraliza validar_intervalo (-03:00, 08h–20h, <=2h), buscar_conflitos e criar_reserva.",
+          adrs: "ADR-003"
+        },
+        mrtr: {
+          title: "servidor-mcp/mrtr.py (Conflito & Retomada Stateless)",
+          badge: "badge-mrtr",
+          desc: "Calcula até 3 alternativas por (capacidade, id), verifica capability elicitation.form (-32021 se ausente), constrói InputRequiredResult (modo form) e processa ao_retomar (accept/decline/cancel) revalidando a agenda atual antes de gravar.",
+          adrs: "ADR-004, ADR-005"
+        },
+        dados: {
+          title: "servidor-mcp/dominio.py ← dados/ (Somente Leitura)",
+          badge: "badge-ok",
+          desc: "Carrega na inicialização dados/salas.json (5 salas), dados/reservas.json (2 reservas iniciais) e dados/politica-de-uso.md (versao 2026-11-01) em memória mutável por processo. Nunca escreve em disco.",
+          adrs: "ADR-003"
+        }
+      };
+
+      function renderArchSvg() {
+        const svg = document.getElementById("archSvg");
+        svg.innerHTML = `
+          <defs>
+            <marker id="arrA2a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 1 L10 5 L0 9 z" fill="var(--a2a)"/>
+            </marker>
+            <marker id="arrMcp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 1 L10 5 L0 9 z" fill="var(--mcp)"/>
+            </marker>
+            <marker id="arrMrtr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 1 L10 5 L0 9 z" fill="var(--mrtr)"/>
+            </marker>
+          </defs>
+
+          <!-- Process 1 Container: Agente -->
+          <rect x="190" y="22" width="330" height="346" rx="14" fill="var(--a2a-soft)" stroke="var(--a2a)" stroke-width="1.8" stroke-dasharray="6 4"/>
+          <text x="206" y="45" fill="var(--a2a)" font-family="var(--font-mono)" font-size="12" font-weight="800">PROCESSO 1 · agente/ (uv · :7300)</text>
+
+          <!-- Process 2 Container: Servidor MCP -->
+          <rect x="575" y="22" width="385" height="346" rx="14" fill="var(--mcp-soft)" stroke="var(--mcp)" stroke-width="1.8" stroke-dasharray="6 4"/>
+          <text x="591" y="45" fill="var(--mcp)" font-family="var(--font-mono)" font-size="12" font-weight="800">PROCESSO 2 · servidor-mcp/ (uv · :7301)</text>
+
+          <!-- Boundary line label -->
+          <line x1="548" y1="20" x2="548" y2="370" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="3 4"/>
+          <rect x="498" y="156" width="100" height="44" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)"/>
+          <text x="548" y="175" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">POST /mcp</text>
+          <text x="548" y="191" text-anchor="middle" fill="var(--ink-muted)" font-size="9.5">Zero imports</text>
+
+          <!-- Nodes -->
+          <g class="svg-node" data-arch="cliente" tabindex="0" role="button">
+            <rect x="18" y="110" width="132" height="90" rx="10" fill="var(--bg-elevated)" stroke="var(--border-strong)" stroke-width="2"/>
+            <text x="84" y="142" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="800">Cliente A2A</text>
+            <text x="84" y="160" text-anchor="middle" fill="var(--ink-muted)" font-size="10.5">ou validador.py</text>
+            <text x="84" y="180" text-anchor="middle" fill="var(--a2a)" font-family="var(--font-mono)" font-size="9.5">traceparent</text>
+          </g>
+
+          <g class="svg-node" data-arch="a2a" tabindex="0" role="button">
+            <rect x="212" y="64" width="286" height="68" rx="10" fill="var(--bg-elevated)" stroke="var(--a2a)" stroke-width="2"/>
+            <text x="355" y="88" text-anchor="middle" fill="var(--a2a)" font-family="var(--font-mono)" font-size="12" font-weight="800">a2a.py + agente_salas.py</text>
+            <text x="355" y="106" text-anchor="middle" fill="var(--ink-muted)" font-size="10.5">Agent Card · SendMessage · GetTask · Starlette</text>
+            <text x="355" y="122" text-anchor="middle" fill="var(--ink-muted)" font-size="9.5">A2A-Version 1.0 · guarda UTF-8 (-32700)</text>
+          </g>
+
+          <g class="svg-node" data-arch="tarefas" tabindex="0" role="button">
+            <rect x="212" y="160" width="286" height="82" rx="10" fill="var(--bg-elevated)" stroke="var(--a2a)" stroke-width="2"/>
+            <text x="355" y="184" text-anchor="middle" fill="var(--a2a)" font-family="var(--font-mono)" font-size="12" font-weight="800">tarefas.py (A Ponte)</text>
+            <text x="355" y="202" text-anchor="middle" fill="var(--ink-muted)" font-size="10.5">Parser determinístico · FSM de Tasks</text>
+            <rect x="226" y="211" width="122" height="22" rx="5" fill="var(--a2a-soft)"/>
+            <text x="287" y="226" text-anchor="middle" fill="var(--a2a)" font-family="var(--font-mono)" font-size="9.5">_tarefas (público)</text>
+            <rect x="358" y="211" width="126" height="22" rx="5" fill="var(--sec-soft)"/>
+            <text x="421" y="226" text-anchor="middle" fill="var(--sec)" font-family="var(--font-mono)" font-size="9.5">_pausas (privado)</text>
+          </g>
+
+          <g class="svg-node" data-arch="host" tabindex="0" role="button">
+            <rect x="212" y="272" width="286" height="74" rx="10" fill="var(--bg-elevated)" stroke="var(--a2a)" stroke-width="2"/>
+            <text x="355" y="296" text-anchor="middle" fill="var(--a2a)" font-family="var(--font-mono)" font-size="12" font-weight="800">host_mcp.py (Host MCP)</text>
+            <text x="355" y="314" text-anchor="middle" fill="var(--ink-muted)" font-size="10.5">httpx2 + mcp.types · sem callback automático</text>
+            <text x="355" y="331" text-anchor="middle" fill="var(--ink-muted)" font-size="9.5">prazo 20s · novo id JSON-RPC · traceparent</text>
+          </g>
+
+          <g class="svg-node" data-arch="transporte" tabindex="0" role="button">
+            <rect x="598" y="64" width="340" height="76" rx="10" fill="var(--bg-elevated)" stroke="var(--mcp)" stroke-width="2"/>
+            <text x="768" y="87" text-anchor="middle" fill="var(--mcp)" font-family="var(--font-mono)" font-size="12" font-weight="800">transporte.py + servidor.py</text>
+            <text x="768" y="105" text-anchor="middle" fill="var(--ink-muted)" font-size="10.5">ASGI _validar (_meta/espelhos/Origin) · stderr JSON</text>
+            <rect x="614" y="112" width="308" height="20" rx="5" fill="var(--sec-soft)"/>
+            <text x="768" y="126" text-anchor="middle" fill="var(--sec)" font-family="var(--font-mono)" font-size="9.5">RequestStateBoundary (AES-256-GCM · TTL 900s)</text>
+          </g>
+
+          <g class="svg-node" data-arch="consultas" tabindex="0" role="button">
+            <rect x="598" y="170" width="166" height="78" rx="10" fill="var(--bg-elevated)" stroke="var(--mcp)" stroke-width="2"/>
+            <text x="681" y="194" text-anchor="middle" fill="var(--mcp)" font-family="var(--font-mono)" font-size="11.2" font-weight="800">consultas.py</text>
+            <text x="681" y="210" text-anchor="middle" fill="var(--mcp)" font-family="var(--font-mono)" font-size="11.2" font-weight="800">reservas.py</text>
+            <text x="681" y="232" text-anchor="middle" fill="var(--ink-muted)" font-size="9.8">Política -03:00 · 3 tools</text>
+          </g>
+
+          <g class="svg-node" data-arch="mrtr" tabindex="0" role="button">
+            <rect x="780" y="170" width="158" height="78" rx="10" fill="var(--mrtr-soft)" stroke="var(--mrtr)" stroke-width="2"/>
+            <text x="859" y="196" text-anchor="middle" fill="var(--mrtr)" font-family="var(--font-mono)" font-size="12" font-weight="800">mrtr.py</text>
+            <text x="859" y="215" text-anchor="middle" fill="var(--ink-muted)" font-size="10">Alternativas (≤3)</text>
+            <text x="859" y="232" text-anchor="middle" fill="var(--ink-muted)" font-size="10">Elicitation &amp; Retry</text>
+          </g>
+
+          <g class="svg-node" data-arch="dados" tabindex="0" role="button">
+            <rect x="598" y="276" width="340" height="70" rx="10" fill="var(--bg-elevated)" stroke="var(--ok)" stroke-width="2"/>
+            <text x="768" y="300" text-anchor="middle" fill="var(--ok)" font-family="var(--font-mono)" font-size="12" font-weight="800">dominio.py (Memória) ← dados/ (RO)</text>
+            <text x="768" y="319" text-anchor="middle" fill="var(--ink-muted)" font-size="10.5">5 salas · 2 reservas iniciais · politica-de-uso.md (2026-11-01)</text>
+            <text x="768" y="335" text-anchor="middle" fill="var(--ink-muted)" font-size="9.5">Reiniciar o processo restaura a agenda inicial</text>
+          </g>
+
+          <!-- Arrows -->
+          <path d="M150 138 L210 100" fill="none" stroke="var(--a2a)" stroke-width="2" marker-end="url(#arrA2a)"/>
+          <path d="M355 132 L355 158" fill="none" stroke="var(--a2a)" stroke-width="2" marker-end="url(#arrA2a)"/>
+          <path d="M355 242 L355 270" fill="none" stroke="var(--a2a)" stroke-width="2" marker-end="url(#arrA2a)"/>
+          <path d="M498 308 C545 308, 545 102, 596 102" fill="none" stroke="var(--mcp)" stroke-width="2.2" marker-end="url(#arrMcp)"/>
+          <path d="M681 140 L681 168" fill="none" stroke="var(--mcp)" stroke-width="2" marker-end="url(#arrMcp)"/>
+          <path d="M764 209 L778 209" fill="none" stroke="var(--mrtr)" stroke-width="2" marker-end="url(#arrMrtr)"/>
+          <path d="M681 248 L681 274" fill="none" stroke="var(--mcp)" stroke-width="2" marker-end="url(#arrMcp)"/>
+          <path d="M859 248 L859 274" fill="none" stroke="var(--mrtr)" stroke-width="2" marker-end="url(#arrMrtr)"/>
+        `;
+
+        const showArch = (key) => {
+          const info = ARCH_MODULES[key];
+          if (!info) return;
+          svg.querySelectorAll("[data-arch]").forEach((g) => g.classList.toggle("highlighted", g.dataset.arch === key));
+          document.getElementById("archInspector").innerHTML = `
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.4rem;margin-block-end:0.35rem;">
+              <strong>${esc(info.title)}</strong>
+              <span class="badge ${info.badge}">${esc(info.adrs)}</span>
+            </div>
+            <p style="margin:0;">${esc(info.desc)}</p>
+          `;
+        };
+        svg.addEventListener("click", (e) => {
+          const g = e.target.closest("[data-arch]");
+          if (g) showArch(g.dataset.arch);
+        });
+        svg.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            const g = e.target.closest("[data-arch]");
+            if (g) { e.preventDefault(); showArch(g.dataset.arch); }
+          }
+        });
+      }
+
+      /* ============================================================
+         8. INTERACTIVE SEQUENCE DIAGRAMS (5 SCENARIOS)
+         ============================================================ */
+      const SEQUENCES = [
+        {
+          title: "Conflito MRTR → Pausa A2A → Retomada com Sucesso",
+          actors: ["Cliente A2A", "Agente A2A\n(:7300)", "Host MCP\n(interno)", "Servidor MCP\n(:7301)"],
+          steps: [
+            { from: 0, to: 1, label: "POST /a2a SendMessage (sala-garagem 14h–15h)", badge: "A2A · id:1", color: "var(--a2a)", detail: 'Headers: traceparent: 00-4bf92f...736-00f067...b7-01\nTexto: "reservar sala=sala-garagem inicio=2026-11-03T14:00:00-03:00 fim=2026-11-03T15:00:00-03:00 responsavel=Marty"\nEstado Task: SUBMITTED → WORKING' },
+            { from: 1, to: 2, label: "host.reservar(argumentos, traceparent)", badge: "Interno", color: "var(--a2a)", detail: "Prazo único de 20 s (anyio.fail_after) para descoberta + leitura de política + chamada da tool." },
+            { from: 2, to: 3, label: "POST /mcp tools/list (id: r1, mesmo trace-id)", badge: "MCP · r1", color: "var(--mcp)", detail: "Headers espelhados: MCP-Protocol-Version: 2026-07-28, Mcp-Method: tools/list.\nConfirma existência de reservar_sala antes do primeiro tools/call." },
+            { from: 2, to: 3, label: "POST /mcp resources/read politica://uso (id: r2)", badge: "MCP · r2", color: "var(--mcp)", detail: "Mcp-Name: politica://uso → devolve Markdown completo e extrai versao: 2026-11-01 da 1ª linha." },
+            { from: 2, to: 3, label: "POST /mcp tools/call reservar_sala (id: r3)", badge: "MCP · r3", color: "var(--mcp)", detail: 'clientCapabilities: {"elicitation":{"form":{}}}\nMCP detecta conflito com res-0001 (Marty 14h–15h) e calcula alternativas ordenadas: ["sala-fusca", "sala-mirante"].' },
+            { from: 3, to: 2, dashed: true, label: 'HTTP 200 resultType:"input_required" + requestState', badge: "MRTR R1", color: "var(--mrtr)", detail: 'RequestStateBoundary sela estado com AES-256-GCM (TTL 900s, audience="central-de-salas").\nConexão HTTP encerrada sem sessão aberta.' },
+            { from: 2, to: 1, dashed: true, label: "Pausa privada guardada em _pausas[taskId]", badge: "Sigilo", color: "var(--sec)", detail: "Guarda argumentos originais, chave 'escolha_de_sala', alternativas, requestState opaco, traceparent e política fora da Task pública." },
+            { from: 1, to: 0, dashed: true, label: 'TASK_STATE_INPUT_REQUIRED · "alternativas: sala-fusca, sala-mirante"', badge: "A2A Pause", color: "var(--mrtr)", detail: "Texto determinístico byte a byte, na ordem do enum. ZERO ocorrência de requestState no JSON." },
+            { from: 0, to: 1, label: 'SendMessage (taskId, "escolha=sala-aquario") — inválida', badge: "A2A · id:2", color: "var(--err)", detail: "sala-aquario não está em ['sala-fusca', 'sala-mirante']. Agente repete 'alternativas: sala-fusca, sala-mirante' SEM acionar o MCP." },
+            { from: 0, to: 1, label: 'SendMessage (taskId, "escolha=sala-mirante") — válida', badge: "A2A · id:3", color: "var(--a2a)", detail: "Task passa a WORKING antes do await. Mesmo sem traceparent neste POST, agente reutiliza o trace-id original da pausa." },
+            { from: 2, to: 3, label: "RETRY tools/call (id: r4 novo! + inputResponses + requestState)", badge: "MRTR R2", color: "var(--mcp)", detail: 'inputResponses: {"escolha_de_sala": {"action":"accept","content":{"sala":"sala-mirante"}}}\nRequestStateBoundary valida AEAD, TTL e digest dos argumentos → mrtr.ao_retomar revalida agenda → grava res-0003.' },
+            { from: 1, to: 0, dashed: true, label: 'TASK_STATE_COMPLETED + artifact "reserva" (politica: 2026-11-01)', badge: "A2A Done", color: "var(--ok)", detail: "Pausa removida de _pausas[taskId]. Task entra em estado terminal definitivo e fica consultável em GetTask." },
+          ],
+        },
+        {
+          title: "Caminho Livre: Agent Card → SendMessage → GetTask",
+          actors: ["Cliente A2A", "Agente A2A\n(:7300)", "Host MCP\n(interno)", "Servidor MCP\n(:7301)"],
+          steps: [
+            { from: 0, to: 1, label: "GET /.well-known/agent-card.json", badge: "HTTP 200", color: "var(--a2a)", detail: 'Retorna Agent Card v1.0: supportedInterfaces JSONRPC 1.0 em /a2a, capabilities todas false e skill "reservar-sala".' },
+            { from: 0, to: 1, label: "POST /a2a SendMessage (sala-porao 09h–10h, Doc)", badge: "A2A · id:1", color: "var(--a2a)", detail: "Aceita header A2A-Version: 1.0 ou ausente (tolerância starter). Parser regex valida os 4 campos antes de criar a Task." },
+            { from: 2, to: 3, label: "POST /mcp tools/list → resources/read (politica://uso)", badge: "Descoberta", color: "var(--mcp)", detail: "Descobre reservar_sala e lê versão dinâmica '2026-11-01' de dados/politica-de-uso.md." },
+            { from: 2, to: 3, label: "POST /mcp tools/call reservar_sala (sala-porao)", badge: "MCP Call", color: "var(--mcp)", detail: "validar_intervalo OK (-03:00, 09h–10h, 1h <= 2h). buscar_conflitos retorna [] → criar_reserva grava res-0003 em memória." },
+            { from: 3, to: 2, dashed: true, label: 'HTTP 200 resultType:"complete" isError:false (res-0003)', badge: "MCP OK", color: "var(--ok)", detail: "structuredContent e content[0].text trazem o mesmo JSON serializado (reservado: true)." },
+            { from: 1, to: 0, dashed: true, label: "HTTP 200 result.task (TASK_STATE_COMPLETED + artifact reserva)", badge: "SendMessage", color: "var(--ok)", detail: "Em SendMessage, a Task vai embrulhada em result.task conforme a2a.proto v1.0." },
+            { from: 0, to: 1, label: 'POST /a2a GetTask (params: {id: "task-..."})', badge: "GetTask", color: "var(--a2a)", detail: "Independe da disponibilidade do servidor MCP: lê diretamente Tarefas._tarefas[id]." },
+            { from: 1, to: 0, dashed: true, label: "HTTP 200 result (Task direta, sem wrapper .task)", badge: "a2a.proto", color: "var(--ok)", detail: "Mantém id, contextId, status, history completo e o mesmo artifact reserva com politica: 2026-11-01." },
+          ],
+        },
+        {
+          title: "Recusa do Usuário (escolha=recusar → TASK_STATE_CANCELED)",
+          actors: ["Cliente A2A", "Agente A2A\n(:7300)", "Host MCP\n(interno)", "Servidor MCP\n(:7301)"],
+          steps: [
+            { from: 0, to: 1, label: "POST /a2a SendMessage (sala-garagem 14h–15h, ocupada)", badge: "Round 1", color: "var(--a2a)", detail: "Inicia o fluxo de conflito padrão." },
+            { from: 2, to: 3, label: "tools/list → resources/read → tools/call reservar_sala", badge: "MCP R1", color: "var(--mcp)", detail: "Servidor devolve input_required com requestState e alternativas ['sala-fusca', 'sala-mirante']." },
+            { from: 1, to: 0, dashed: true, label: 'TASK_STATE_INPUT_REQUIRED ("alternativas: sala-fusca, sala-mirante")', badge: "Pausa", color: "var(--mrtr)", detail: "Pausa armazenada privadamente em Tarefas._pausas[taskId]." },
+            { from: 0, to: 1, label: 'POST /a2a SendMessage (taskId, "escolha=recusar")', badge: "Recusa", color: "var(--sec)", detail: "Tarefas.enviar reconhece escolha=recusar e chama host.retomar(pausa, escolha=None)." },
+            { from: 2, to: 3, label: 'RETRY tools/call (novo id, action:"decline", requestState)', badge: "MCP R2", color: "var(--sec)", detail: 'inputResponses: {"escolha_de_sala": {"action": "decline"}} + argumentos originais + requestState intacto.' },
+            { from: 3, to: 2, dashed: true, label: 'HTTP 200 complete isError:false reservado:false motivo:"recusado"', badge: "Sem erro", color: "var(--ok)", detail: "Nenhuma reserva é criada na agenda e o contador res-NNNN não avança (Validador 19)." },
+            { from: 1, to: 0, dashed: true, label: "TASK_STATE_CANCELED (sem artifact, pausa descartada)", badge: "Terminal", color: "var(--sec)", detail: "Qualquer SendMessage posterior neste taskId é recusado com erro JSON-RPC -32602 (Validador 31/32)." },
+          ],
+        },
+        {
+          title: "Sobrevivência ao Reinício Isolado do MCP (Passo 12 · F05+F08→F09)",
+          actors: ["Cliente A2A", "Agente A2A\n(:7300 ativo)", "MCP Instância A\n(:7301)", "MCP Instância B\n(:7301 nova)"],
+          steps: [
+            { from: 0, to: 1, label: "SendMessage (sala-garagem 14h–15h, Marty)", badge: "Antes restart", color: "var(--a2a)", detail: "Agente cria Task e aciona a Instância A do servidor MCP." },
+            { from: 1, to: 2, label: "tools/list → resources/read → tools/call reservar_sala", badge: "Instância A", color: "var(--mcp)", detail: "Instância A detecta conflito e usa RequestStateBoundary com REQUEST_STATE_SECRET e audience='central-de-salas'." },
+            { from: 2, to: 1, dashed: true, label: 'input_required + requestState ("v1.AEAD...")', badge: "Token AEAD", color: "var(--mrtr)", detail: "Instância A encerra o POST sem guardar nada da conversa em memória." },
+            { from: 1, to: 0, dashed: true, label: 'TASK_STATE_INPUT_REQUIRED ("alternativas: sala-fusca, sala-mirante")', badge: "Task Pausada", color: "var(--mrtr)", detail: "Agente preserva o token opaco em _pausas[taskId]." },
+            { from: 2, to: 3, dashed: true, label: "⚡ Processo MCP A encerrado → Processo MCP B inicia na :7301", badge: "RESTART MCP", color: "var(--sec)", detail: "Instância B sobe com a MESMA REQUEST_STATE_SECRET, mesma audience='central-de-salas' e agenda recarregada de dados/reservas.json. O agente NÃO reinicia!" },
+            { from: 0, to: 1, label: 'SendMessage (taskId, "escolha=sala-mirante") antes de 900s', badge: "Retomada", color: "var(--a2a)", detail: "Agente recupera Pausa de _pausas[taskId] e envia retry para http://127.0.0.1:7301/mcp (agora atendido pela Instância B)." },
+            { from: 1, to: 3, label: "RETRY tools/call (novo id, accept sala-mirante, requestState)", badge: "Instância B", color: "var(--mcp)", detail: "RequestStateBoundary da Instância B deriva a mesma chave HKDF, valida AEAD + TTL 900s + argumentos, revalida agenda e grava res-0003!" },
+            { from: 3, to: 1, dashed: true, label: "HTTP 200 complete reservado:true (res-0003 em sala-mirante)", badge: "Resiliência ✓", color: "var(--ok)", detail: "Prova completa de servidor MCP 100% stateless para conversas MRTR." },
+            { from: 1, to: 0, dashed: true, label: "TASK_STATE_COMPLETED + GetTask confirma artifact reserva", badge: "F05+F08→F09", color: "var(--ok)", detail: "Se a Instância B tivesse subido com OUTRA chave, retornaria -32602 e a Task encerraria em TASK_STATE_FAILED sem gravar." },
+          ],
+        },
+        {
+          title: "Erros de Protocolo, Fail-Closed e Erros de Negócio",
+          actors: ["Cliente / Validador", "Agente A2A\n(:7300)", "MCP Borda ASGI\n+ AEAD", "MCP Domínio\n(consultas/mrtr)"],
+          steps: [
+            { from: 0, to: 2, label: "POST /mcp sem protocolVersion ou clientCapabilities em _meta", badge: "Validador 04/05", color: "var(--err)", detail: "Pré-validação ASGI barra antes do SDK: HTTP 400 + JSON-RPC -32602. Registrado no stderr." },
+            { from: 0, to: 2, label: "POST /mcp com Mcp-Name ausente ou divergente", badge: "Espelhos", color: "var(--err)", detail: "HTTP 400 + JSON-RPC -32020 (classify_inbound_request)." },
+            { from: 0, to: 3, label: "POST /mcp conflito com clientCapabilities: {}", badge: "Validador 15", color: "var(--err)", detail: "mrtr.suporta_elicitation_form retorna False → HTTP 400 + JSON-RPC -32021 com data.requiredCapabilities." },
+            { from: 0, to: 2, label: "POST /mcp retry com requestState adulterado ou expirado (>900s)", badge: "Validador 17/18", color: "var(--err)", detail: "RequestStateBoundary rejeita fail-closed antes de on_call_tool: HTTP 400 + JSON-RPC -32602, sem gravar na agenda." },
+            { from: 0, to: 1, label: 'POST /a2a SendMessage com sala=sala-delorean (inexistente)', badge: "Validador 35", color: "var(--a2a)", detail: "Agente NÃO valida nome de sala: envia ao MCP para manter fonte única de regras." },
+            { from: 1, to: 3, label: "tools/call reservar_sala (sala-delorean)", badge: "Negócio", color: "var(--mrtr)", detail: "validar_intervalo lança ErroPolitica → HTTP 200 complete isError:true: 'Sala inexistente: sala-delorean'." },
+            { from: 1, to: 0, dashed: true, label: "TASK_STATE_FAILED com texto exato em status.message e history", badge: "A2A Failed", color: "var(--err)", detail: "Agente preserva integralmente a mensagem da tool e bloqueia novas continuações na Task." },
+            { from: 0, to: 1, label: 'POST /a2a corpo com surrogate isolado "\\ud800"', badge: "Guarda F08", color: "var(--err)", detail: "a2a.criar_app.rpc rejeita com HTTP 400 + JSON-RPC -32700 antes de tocar na Task pausada." },
+          ],
+        },
+      ];
+
+      let currentSeqIdx = 0;
+      let currentStepIdx = 0;
+      let seqShowAll = false;
+      let playTimer = null;
+
+      function renderSequence() {
+        const seq = SEQUENCES[currentSeqIdx];
+        const svg = document.getElementById("seqSvg");
+        const W = 740;
+        const stepH = 44;
+        const topY = 66;
+        const H = Math.max(360, topY + seq.steps.length * stepH + 42);
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+        const xs = [96, 278, 462, 644];
+        const actorColors = ["var(--ink-muted)", "var(--a2a)", "var(--sec)", "var(--mcp)"];
+
+        const lifelines = seq.actors.map((name, i) => {
+          const lines = name.split("\n");
+          return `
+            <line x1="${xs[i]}" y1="54" x2="${xs[i]}" y2="${H - 18}" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <rect x="${xs[i] - 74}" y="10" width="148" height="44" rx="8" fill="var(--bg-subtle)" stroke="${actorColors[i]}" stroke-width="1.8"/>
+            <text x="${xs[i]}" y="${lines.length > 1 ? 28 : 36}" text-anchor="middle" fill="var(--ink)" font-size="11.2" font-weight="700">${esc(lines[0])}</text>
+            ${lines[1] ? `<text x="${xs[i]}" y="44" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9.6">${esc(lines[1])}</text>` : ""}
+          `;
+        }).join("");
+
+        const arrows = seq.steps.map((st, idx) => {
+          const y = topY + idx * stepH + 22;
+          const x1 = xs[st.from], x2 = xs[st.to];
+          const isCurrent = !seqShowAll && idx === currentStepIdx;
+          const isPast = seqShowAll || idx <= currentStepIdx;
+          const opacity = isPast ? (isCurrent ? 1 : 0.78) : 0.22;
+          const sw = isCurrent ? 3 : 1.8;
+          const dir = x2 > x1 ? 1 : -1;
+          const lx = (x1 + x2) / 2;
+          const hiRect = isCurrent
+            ? `<rect x="12" y="${y - 22}" width="${W - 24}" height="${stepH - 4}" rx="8" fill="color-mix(in srgb, ${st.color} 11%, transparent)" stroke="${st.color}" stroke-width="1" stroke-dasharray="3 3"/>`
+            : "";
+          return `
+            <g class="seq-arrow-group" data-step="${idx}" style="opacity:${opacity};cursor:pointer;">
+              ${hiRect}
+              <line x1="${x1}" y1="${y}" x2="${x2 - dir * 8}" y2="${y}" stroke="${st.color}" stroke-width="${sw}" ${st.dashed ? 'stroke-dasharray="6 4"' : ""}/>
+              <polygon points="${x2},${y} ${x2 - dir * 9},${y - 4.5} ${x2 - dir * 9},${y + 4.5}" fill="${st.color}"/>
+              <circle cx="${x1}" cy="${y}" r="9" fill="${st.color}"/>
+              <text x="${x1}" y="${y + 3.5}" text-anchor="middle" fill="#fff" font-family="var(--font-mono)" font-size="9.5" font-weight="800">${idx + 1}</text>
+              <text x="${lx}" y="${y - 7}" text-anchor="middle" fill="var(--ink)" font-size="10.6" font-weight="${isCurrent ? "700" : "600"}">${esc(st.label)}</text>
+            </g>
+          `;
+        }).join("");
+
+        svg.innerHTML = lifelines + arrows;
+
+        // Render step list
+        const list = document.getElementById("seqStepList");
+        list.innerHTML = seq.steps.map((st, idx) => `
+          <button type="button" class="seq-step-btn" data-step="${idx}" ${!seqShowAll && idx === currentStepIdx ? 'aria-current="step"' : ""}>
+            <span class="seq-step-num">${idx + 1}</span>
+            <span>
+              <strong style="display:block;font-size:0.8rem;">${esc(st.label)}</strong>
+              <span style="font-size:0.72rem;color:var(--ink-muted);font-family:var(--font-mono);">${esc(st.badge)}</span>
+            </span>
+          </button>
+        `).join("");
+
+        const activeStep = seq.steps[currentStepIdx];
+        document.getElementById("seqCounter").textContent = seqShowAll
+          ? `Todas (${seq.steps.length} etapas)`
+          : `Etapa ${currentStepIdx + 1} / ${seq.steps.length}`;
+        document.getElementById("seqDetailTitle").textContent = `Etapa ${currentStepIdx + 1}: ${activeStep.label}`;
+        document.getElementById("seqDetailBadge").textContent = activeStep.badge;
+        document.getElementById("seqDetailBody").textContent = activeStep.detail;
+      }
+
+      function stopPlay() {
+        if (playTimer) {
+          clearInterval(playTimer);
+          playTimer = null;
+          document.getElementById("seqPlay").textContent = "▶ Auto-Play";
+        }
+      }
+
+      function loadSequence(idx) {
+        stopPlay();
+        currentSeqIdx = idx;
+        currentStepIdx = 0;
+        seqShowAll = false;
+        renderSequence();
+      }
+
+      document.getElementById("seqPrev").addEventListener("click", () => {
+        stopPlay();
+        seqShowAll = false;
+        currentStepIdx = Math.max(0, currentStepIdx - 1);
+        renderSequence();
+      });
+      document.getElementById("seqNext").addEventListener("click", () => {
+        stopPlay();
+        seqShowAll = false;
+        const max = SEQUENCES[currentSeqIdx].steps.length - 1;
+        currentStepIdx = Math.min(max, currentStepIdx + 1);
+        renderSequence();
+      });
+      document.getElementById("seqAll").addEventListener("click", () => {
+        stopPlay();
+        seqShowAll = !seqShowAll;
+        renderSequence();
+      });
+      document.getElementById("seqPlay").addEventListener("click", () => {
+        if (playTimer) { stopPlay(); return; }
+        seqShowAll = false;
+        document.getElementById("seqPlay").textContent = "⏸ Pausar";
+        playTimer = setInterval(() => {
+          const max = SEQUENCES[currentSeqIdx].steps.length - 1;
+          currentStepIdx = currentStepIdx >= max ? 0 : currentStepIdx + 1;
+          renderSequence();
+        }, 1700);
+      });
+      document.getElementById("seqStepList").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-step]");
+        if (!b) return;
+        stopPlay();
+        seqShowAll = false;
+        currentStepIdx = Number(b.dataset.step);
+        renderSequence();
+      });
+      document.getElementById("seqSvg").addEventListener("click", (e) => {
+        const g = e.target.closest("[data-step]");
+        if (!g) return;
+        stopPlay();
+        seqShowAll = false;
+        currentStepIdx = Number(g.dataset.step);
+        renderSequence();
+      });
+
+      /* ============================================================
+         9. WIRE EXAMPLES EXPLORER (exemplos/wire/01 - 11)
+         ============================================================ */
+      const WIRE_EXAMPLES = [
+        {
+          id: "01-tools-list", proto: "MCP", method: "POST", url: "http://127.0.0.1:7301/mcp", status: 200,
+          desc: "Descoberta das três ferramentas do servidor MCP com inputSchema e outputSchema (Pydantic).",
+          headers: { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/list", "Accept": "application/json, text/event-stream" },
+          req: { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "agente-central-de-salas", version: "1.0.0" }, "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } }, traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" } } },
+          res: { jsonrpc: "2.0", id: 1, result: { resultType: "complete", cacheScope: "private", ttlMs: 0, tools: ["listar_salas (output: ListaDeSalas)", "consultar_disponibilidade (output: Disponibilidade)", "reservar_sala (output: ReservaOut)"], _meta: { "io.modelcontextprotocol/serverInfo": { name: "central-de-salas", version: "1.0.0" } } } }
+        },
+        {
+          id: "02-tools-call-livre", proto: "MCP", method: "POST", url: "http://127.0.0.1:7301/mcp", status: 200,
+          desc: "Reserva em intervalo livre: o resultado já vem completo com structuredContent e JSON idêntico em texto.",
+          headers: { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "reservar_sala" },
+          req: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "reservar_sala", arguments: { sala: "sala-aquario", inicio: "2026-11-03T09:00:00-03:00", fim: "2026-11-03T10:00:00-03:00", responsavel: "Doc" }, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } }, traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" } } },
+          res: { jsonrpc: "2.0", id: 2, result: { resultType: "complete", isError: false, structuredContent: { reserva: "res-0003", reservado: true, sala: "sala-aquario", inicio: "2026-11-03T09:00:00-03:00", fim: "2026-11-03T10:00:00-03:00", responsavel: "Doc", politica: "2026-11-01", motivo: null }, content: [{ type: "text", text: '{"reserva":"res-0003","reservado":true,"sala":"sala-aquario",...}' }] } }
+        },
+        {
+          id: "03-tools-call-conflito-input-required", proto: "MRTR", method: "POST", url: "http://127.0.0.1:7301/mcp", status: 200,
+          desc: "Conflito na sala-garagem (14h–15h): servidor responde input_required com elicitação form mode e requestState AEAD.",
+          headers: { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "reservar_sala" },
+          req: { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "reservar_sala", arguments: { sala: "sala-garagem", inicio: "2026-11-03T14:00:00-03:00", fim: "2026-11-03T15:00:00-03:00", responsavel: "Marty" }, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } }, traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" } } },
+          res: { jsonrpc: "2.0", id: 3, result: { resultType: "input_required", inputRequests: { escolha_de_sala: { method: "elicitation/create", params: { mode: "form", message: "A sala pedida esta ocupada nesse intervalo. Escolha uma alternativa.", requestedSchema: { type: "object", required: ["sala"], properties: { sala: { type: "string", enum: ["sala-fusca", "sala-mirante"] } } } } } }, requestState: "v1.ChSULhPTQFmhFaa1JD_cOZAOLthermsAclsGLBhonYIs69R9BmVUhFbG..." } }
+        },
+        {
+          id: "04-tools-call-retry", proto: "MRTR", method: "POST", url: "http://127.0.0.1:7301/mcp", status: 200,
+          desc: "Retry da mesma chamada com novo id JSON-RPC (4), inputResponses (action: accept) e requestState intacto.",
+          headers: { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "reservar_sala" },
+          req: { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "reservar_sala", arguments: { sala: "sala-garagem", inicio: "2026-11-03T14:00:00-03:00", fim: "2026-11-03T15:00:00-03:00", responsavel: "Marty" }, inputResponses: { escolha_de_sala: { action: "accept", content: { sala: "sala-fusca" } } }, requestState: "v1.ChSULhPTQFmhFaa1JD_cOZAOLthermsAclsGLBhonYIs69R9BmVUhFbG...", _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } }, traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" } } },
+          res: { jsonrpc: "2.0", id: 4, result: { resultType: "complete", isError: false, structuredContent: { reserva: "res-0004", reservado: true, sala: "sala-fusca", inicio: "2026-11-03T14:00:00-03:00", fim: "2026-11-03T15:00:00-03:00", responsavel: "Marty", politica: "2026-11-01", motivo: null } } }
+        },
+        {
+          id: "05-resources-read-politica", proto: "MCP", method: "POST", url: "http://127.0.0.1:7301/mcp", status: 200,
+          desc: "Leitura dinâmica do resource politica://uso em text/markdown (primeira linha: versao: 2026-11-01).",
+          headers: { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "resources/read", "Mcp-Name": "politica://uso" },
+          req: { jsonrpc: "2.0", id: 5, method: "resources/read", params: { uri: "politica://uso", _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } } } } },
+          res: { jsonrpc: "2.0", id: 5, result: { resultType: "complete", contents: [{ uri: "politica://uso", mimeType: "text/markdown", text: "versao: 2026-11-01\n\n- Reservas somente entre 08:00 e 20:00, horario de Sao Paulo (-03:00).\n- Duracao maxima de 2 horas por reserva.\n- Uma sala nao pode ter duas reservas sobrepostas.\n" }] } }
+        },
+        {
+          id: "06-erro-32021-sem-elicitation", proto: "ERRO", method: "POST", url: "http://127.0.0.1:7301/mcp", status: 400,
+          desc: "Conflito com alternativas vindo de cliente que declarou clientCapabilities: {} (sem elicitation.form).",
+          headers: { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "reservar_sala" },
+          req: { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "reservar_sala", arguments: { sala: "sala-garagem", inicio: "2026-11-03T14:00:00-03:00", fim: "2026-11-03T15:00:00-03:00", responsavel: "Marty" }, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } } },
+          res: { jsonrpc: "2.0", id: 6, error: { code: -32021, message: "Client does not support elicitation form mode.", data: { requiredCapabilities: { elicitation: { form: {} } } } } }
+        },
+        {
+          id: "07-a2a-agent-card", proto: "A2A", method: "GET", url: "http://127.0.0.1:7300/.well-known/agent-card.json", status: 200,
+          desc: "Agent Card público A2A v1.0 com interface JSON-RPC e skill reservar-sala.",
+          headers: {},
+          req: "// GET sem corpo (descoberta pública well-known)",
+          res: { name: "Central de Salas", description: "Reserva salas de reuniao da Hill Valley Tech.", provider: { organization: "Hill Valley Tech", url: "https://hillvalley.example" }, version: "1.0.0", supportedInterfaces: [{ url: "http://127.0.0.1:7300/a2a", protocolBinding: "JSONRPC", protocolVersion: "1.0" }], capabilities: { streaming: false, pushNotifications: false, extendedAgentCard: false }, defaultInputModes: ["text/plain"], defaultOutputModes: ["text/plain"], skills: [{ id: "reservar-sala", name: "Reservar sala", tags: ["salas", "agenda"], examples: ["reservar sala=sala-garagem inicio=2026-11-03T14:00:00-03:00 fim=2026-11-03T15:00:00-03:00 responsavel=Marty"] }] }
+        },
+        {
+          id: "08-a2a-send-message", proto: "A2A", method: "POST", url: "http://127.0.0.1:7300/a2a", status: 200,
+          desc: "SendMessage para sala ocupada: Task pausa em TASK_STATE_INPUT_REQUIRED listando as alternativas.",
+          note: "Na agenda inicial limpa, sala-garagem 14h–15h oferece 'alternativas: sala-fusca, sala-mirante'. No exemplo 08 original, Fusca já havia sido ocupada pelo exemplo 04.",
+          headers: { "Content-Type": "application/json", "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" },
+          req: { jsonrpc: "2.0", id: 1, method: "SendMessage", params: { message: { messageId: "msg-6ae2ad6802e5", role: "ROLE_USER", parts: [{ text: "reservar sala=sala-garagem inicio=2026-11-03T14:00:00-03:00 fim=2026-11-03T15:00:00-03:00 responsavel=Marty" }] } } },
+          res: { jsonrpc: "2.0", id: 1, result: { task: { id: "task-3f658e57d468", contextId: "ctx-b125fd5a6174", status: { state: "TASK_STATE_INPUT_REQUIRED", message: { role: "ROLE_AGENT", parts: [{ text: "alternativas: sala-mirante" }] } }, history: ["..."], artifacts: [] } } }
+        },
+        {
+          id: "09-a2a-get-task-input-required", proto: "A2A", method: "POST", url: "http://127.0.0.1:7300/a2a", status: 200,
+          desc: "Consulta GetTask de uma Task pausada em TASK_STATE_INPUT_REQUIRED.",
+          note: "Diferença F07 / ADR-007: o agente segue a2a.proto v1.0 e devolve a Task diretamente em result (sem wrapper .task). O exemplo 09 serve apenas de referência para o conteúdo da Task; o validador aceita ambos.",
+          headers: { "Content-Type": "application/json", "A2A-Version": "1.0 (opcional)" },
+          req: { jsonrpc: "2.0", id: 2, method: "GetTask", params: { id: "task-3f658e57d468" } },
+          res: { jsonrpc: "2.0", id: 2, result: { id: "task-3f658e57d468", contextId: "ctx-b125fd5a6174", status: { state: "TASK_STATE_INPUT_REQUIRED", message: { role: "ROLE_AGENT", parts: [{ text: "alternativas: sala-fusca, sala-mirante" }] } }, history: ["..."], artifacts: [] } }
+        },
+        {
+          id: "10-a2a-send-message-continuacao", proto: "A2A", method: "POST", url: "http://127.0.0.1:7300/a2a", status: 200,
+          desc: "Continuação com escolha=sala-mirante: agente dispara retry MCP com novo id e conclui em TASK_STATE_COMPLETED.",
+          headers: { "Content-Type": "application/json", "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" },
+          req: { jsonrpc: "2.0", id: 3, method: "SendMessage", params: { message: { messageId: "msg-441d0aa3db41", role: "ROLE_USER", taskId: "task-3f658e57d468", parts: [{ text: "escolha=sala-mirante" }] } } },
+          res: { jsonrpc: "2.0", id: 3, result: { task: { id: "task-3f658e57d468", contextId: "ctx-b125fd5a6174", status: { state: "TASK_STATE_COMPLETED", message: { role: "ROLE_AGENT", parts: [{ text: "Reserva res-0005 confirmada na sala-mirante." }] } }, artifacts: [{ artifactId: "art-7259ff515ec2", name: "reserva", parts: [{ text: '{"reserva": "res-0005", "sala": "sala-mirante", "inicio": "2026-11-03T14:00:00-03:00", "fim": "2026-11-03T15:00:00-03:00", "responsavel": "Marty", "politica": "2026-11-01"}' }] }] } } }
+        },
+        {
+          id: "11-tools-call-retry-recusa", proto: "MRTR", method: "POST", url: "http://127.0.0.1:7301/mcp", status: 200,
+          desc: "Retry com action: decline conclui sem reservar (isError: false, reservado: false, motivo: 'recusado').",
+          headers: { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "reservar_sala" },
+          req: { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "reservar_sala", arguments: { sala: "sala-fusca", inicio: "2026-11-03T16:00:00-03:00", fim: "2026-11-03T17:00:00-03:00", responsavel: "Jennifer" }, inputResponses: { escolha_de_sala: { action: "decline" } }, requestState: "v1.ChSULl8A11IML6smqcE8kFprckTg4PedwAkBKYe31CXia6E9mIcXv..." } },
+          res: { jsonrpc: "2.0", id: 12, result: { resultType: "complete", isError: false, structuredContent: { reserva: null, reservado: false, sala: null, inicio: null, fim: null, responsavel: null, politica: null, motivo: "recusado" } } }
+        }
+      ];
+
+      function renderWireExplorer() {
+        const list = document.getElementById("wireList");
+        const protoBadge = { MCP: "badge-mcp", MRTR: "badge-mrtr", A2A: "badge-a2a", ERRO: "badge-err" };
+
+        const selectWire = (idx) => {
+          const ex = WIRE_EXAMPLES[idx];
+          list.querySelectorAll(".wire-item").forEach((b, i) => b.setAttribute("aria-selected", String(i === idx)));
+          document.getElementById("wireTitle").textContent = `${ex.method} ${ex.url}`;
+          document.getElementById("wireDesc").textContent = ex.desc;
+          document.getElementById("wireBadges").innerHTML = `
+            <span class="badge ${protoBadge[ex.proto]}">${ex.proto}</span>
+            <span class="badge ${ex.status === 200 ? "badge-ok" : "badge-err"}">HTTP ${ex.status}</span>
+          `;
+          const noteEl = document.getElementById("wireNote");
+          if (ex.note) { noteEl.hidden = false; noteEl.innerHTML = `<strong>Nota:</strong> ${esc(ex.note)}`; }
+          else { noteEl.hidden = true; }
+
+          const hdrs = Object.entries(ex.headers);
+          document.getElementById("wireHeaders").innerHTML = hdrs.length
+            ? hdrs.map(([k, v]) => `<span class="badge badge-neutral">${esc(k)}: ${esc(v)}</span>`).join("")
+            : `<span class="badge badge-neutral">Sem cabeçalhos obrigatórios</span>`;
+
+          document.getElementById("wireReqPre").innerHTML = typeof ex.req === "string" ? esc(ex.req) : highlightJson(ex.req);
+          document.getElementById("wireResPre").innerHTML = highlightJson(ex.res);
+          document.getElementById("wireResLabel").textContent = `← Response Body (HTTP ${ex.status})`;
+        };
+
+        list.innerHTML = WIRE_EXAMPLES.map((ex, i) => `
+          <button type="button" class="wire-item" role="option" aria-selected="${i === 2}" data-wire-idx="${i}">
+            <div style="display:flex;justify-content:space-between;inline-size:100%;align-items:center;gap:0.4rem;">
+              <span class="wire-item-title">${esc(ex.id)}</span>
+              <span class="badge ${protoBadge[ex.proto]}" style="font-size:0.65rem;">${ex.proto}</span>
+            </div>
+            <span class="wire-item-sub">${esc(ex.desc.slice(0, 68))}…</span>
+          </button>
+        `).join("");
+
+        list.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-wire-idx]");
+          if (b) selectWire(Number(b.dataset.wireIdx));
+        });
+        selectWire(2); // Start on 03-tools-call-conflito-input-required!
+      }
+
+      /* ============================================================
+         10. ADRs (ADR-001 to ADR-009)
+         ============================================================ */
+      const ADRS = [
+        {
+          id: "ADR-001", mod: "INFRA", pts: 140, title: "Dois processos HTTP com projetos uv independentes",
+          chosen: "Dois diretórios (servidor-mcp/ e agente/) com pyproject.toml, uv.lock, ambiente e suíte próprios; único vínculo via MCP_URL.",
+          alts: "Ambiente uv único (descartado: permitiria import acidental do domínio) · Processo único (descartado: viola fronteira e impede reinício isolado).",
+          cons: "Fronteira auditada por AST na suíte de conformidade; cada processo reinicia sem afetar o outro. Pequena duplicação aceita em servidor.py e agente_salas.py.",
+          refs: "servidor-mcp/servidor.py, agente/agente_salas.py, */pyproject.toml"
+        },
+        {
+          id: "ADR-002", mod: "TRANSPORTE", pts: 125, title: "SDK MCP de baixo nível com validação ASGI na borda",
+          chosen: "mcp.server.Server com streamable_http_app (stateless_http=True, json_response=True) envolvido por _validar ASGI na borda.",
+          alts: "SDK sem camada externa (cairia em transporte legado quando falta header de versão) · Despacho JSON-RPC próprio (reescreveria o protocolo).",
+          cons: "Fecha caminho legado e garante logs JSON uniformes em stderr para toda requisição, inclusive recusadas. Logger 'mcp' silenciado em CRITICAL para não vazar parâmetros.",
+          refs: "servidor-mcp/transporte.py, servidor-mcp/servidor.py"
+        },
+        {
+          id: "ADR-003", mod: "DOMINIO", pts: 120, title: "Estado em memória por processo, sem banco de dados",
+          chosen: "Dados em memória no servidor MCP (recarregado de dados/ no boot) e Tarefas em memória no agente, sem persistência em disco.",
+          alts: "Banco de dados com ORM (fora de escopo do PRD §7) · Gravação em arquivo JSON (dados/ é imutável).",
+          cons: "Reiniciar o servidor restaura um estado limpo previsível. Limita cada processo a instância única (sem múltiplas réplicas compartilhando agenda).",
+          refs: "servidor-mcp/dominio.py, servidor-mcp/reservas.py, agente/tarefas.py"
+        },
+        {
+          id: "ADR-004", mod: "MRTR", pts: 140, title: "Conflito de sala resolvido por MRTR sem sessão",
+          chosen: "Ciclo MRTR com resultType: 'input_required', elicitation/create em modo form e retomada via inputResponses + requestState.",
+          alts: "Conversa na memória do servidor (perde estado no reinício) · Pergunta síncrona ao cliente (inviável em Streamable HTTP sem canal de volta).",
+          cons: "Cada rodada é um HTTP POST completo. Se a alternativa escolhida ficar ocupada durante a pausa, devolve isError: true sem criar ciclos de rodadas.",
+          refs: "servidor-mcp/mrtr.py, servidor-mcp/reservas.py"
+        },
+        {
+          id: "ADR-005", mod: "MRTR", pts: 110, title: "Proteção AEAD do requestState pelo SDK",
+          chosen: "RequestStateBoundary em Server.middleware com RequestStateSecurity(keys=[chave], ttl=900.0, audience='central-de-salas').",
+          alts: "Criptografia/HMAC manual em mrtr.py (reinventa primitivas já resolvidas) · Migrar para MCPServer (refaria o Registro de F02–F04).",
+          cons: "AES-256-GCM + HKDF-SHA256 com validação fail-closed (-32602). Risco documentado: sem auth nem store compartilhado, o token não é de uso único em chamadas diretas ao MCP dentro do TTL.",
+          refs: "servidor-mcp/transporte.py, servidor-mcp/servidor.py, servidor-mcp/mrtr.py"
+        },
+        {
+          id: "ADR-006", mod: "HOST", pts: 120, title: "Cliente MCP explícito, sem callback de elicitação",
+          chosen: "Cliente próprio em agente/host_mcp.py usando mcp.types sobre httpx2, expondo apenas reservar() e retomar() com prazo único de 20 s.",
+          alts: "Cliente de alto nível com callback automático (bloqueia e impede pausa A2A) · Sessão SDK com allow_input_required (menor controle sobre cabeçalhos e IDs).",
+          cons: "Pedido inicial custa 3 POSTs (tools/list, resources/read, tools/call) sem cache compartilhado; falhas após início da escrita são marcadas como incertas e nunca repetidas automaticamente.",
+          refs: "agente/host_mcp.py"
+        },
+        {
+          id: "ADR-007", mod: "A2A", pts: 125, title: "Servidor A2A próprio sobre Starlette",
+          chosen: "Adaptador JSON-RPC próprio sobre Starlette + Uvicorn, já presentes no lock do agente.",
+          alts: "SDK A2A para Python (adicionaria dependência para 2 rotas textuais sem streaming e dificultaria a tolerância ao header A2A-Version ausente).",
+          cons: "SendMessage devolve result.task e GetTask devolve result (a2a.proto v1.0). A2A-Version é opcional para o starter; versão explícita inválida recebe -32009.",
+          refs: "agente/a2a.py, agente/tarefas.py"
+        },
+        {
+          id: "ADR-008", mod: "A2A", pts: 125, title: "Agente determinístico, sem LLM",
+          chosen: "Parser por expressão regular com sintaxe fixa (reservar sala=... inicio=... fim=... responsavel=...) e escolha por comparação exata.",
+          alts: "LLM para linguagem natural (proibido pelo enunciado e quebra o determinismo byte a byte exigido no Validador 36).",
+          cons: "Zero latência/custo externo e 100% reproduzível. Parser não valida sala ou horário, delegando toda regra de domínio ao servidor MCP.",
+          refs: "agente/tarefas.py, agente/a2a.py"
+        },
+        {
+          id: "ADR-009", mod: "A2A", pts: 130, title: "Pausa MRTR traduzida em Task com estado privado",
+          chosen: "Dois dicionários indexados por taskId: Tarefas._tarefas (público) e Tarefas._pausas (Pausa imutável com request_state repr=False).",
+          alts: "Estado privado dentro da própria Task (risco de vazamento por esquecimento de filtro) · Devolver token ao cliente A2A (proibido).",
+          cons: "Sigilo garantido por construção estrutural. Transição para WORKING ocorre antes do await, evitando retomadas concorrentes; estados terminais removem a pausa.",
+          refs: "agente/tarefas.py, agente/host_mcp.py"
+        }
+      ];
+
+      function renderAdrs() {
+        const acc = document.getElementById("adrsAccordion");
+        const modColor = {
+          INFRA: "badge-neutral", TRANSPORTE: "badge-mcp", DOMINIO: "badge-ok",
+          MRTR: "badge-mrtr", HOST: "badge-a2a", A2A: "badge-a2a"
+        };
+        acc.innerHTML = ADRS.map((a) => `
+          <details data-mod="${a.mod}">
+            <summary>
+              <span class="badge ${modColor[a.mod]}">${a.id} · ${a.mod}</span>
+              <span>${esc(a.title)}</span>
+              <span class="summary-meta">
+                <span class="badge badge-ok">Aceito</span>
+                <span class="badge badge-neutral">${a.pts} pts</span>
+              </span>
+            </summary>
+            <div class="details-body">
+              <p style="margin:0.45rem 0;"><strong>Decisão escolhida:</strong> ${esc(a.chosen)}</p>
+              <p style="margin:0.45rem 0;color:var(--ink-muted);"><strong style="color:var(--ink);">Alternativas descartadas:</strong> ${esc(a.alts)}</p>
+              <p style="margin:0.45rem 0;"><strong>Consequências &amp; Trade-offs:</strong> ${esc(a.cons)}</p>
+              <p style="margin:0.45rem 0 0;font-size:0.8rem;color:var(--ink-muted);"><strong>Referências:</strong> <code>${esc(a.refs)}</code></p>
+            </div>
+          </details>
+        `).join("");
+
+        document.querySelectorAll("[data-adr-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const val = btn.dataset.adrFilter;
+            document.querySelectorAll("[data-adr-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+            acc.querySelectorAll("details").forEach((d) => {
+              d.hidden = val !== "all" && d.dataset.mod !== val;
+            });
+          });
+        });
+      }
+
+      /* ============================================================
+         11. VALIDATOR 36 CHECKS & 13 EVALUATOR STEPS
+         ============================================================ */
+      const VAL_CHECKS = [
+        ["01", "mcp", "F03", "tools/list traz as tres tools"],
+        ["02", "mcp", "F03", "toda tool tem inputSchema de objeto"],
+        ["03", "mcp", "F03", "listar_salas devolve structuredContent e o mesmo JSON em texto"],
+        ["04", "mcp", "F02", "_meta sem protocolVersion devolve -32602 e HTTP 400"],
+        ["05", "mcp", "F02", "_meta sem clientCapabilities devolve -32602 e HTTP 400"],
+        ["06", "mcp", "F02", "tool inexistente e recusada, por -32602 ou por isError"],
+        ["07", "mcp", "F03", "resources/read de politica://uso devolve a politica"],
+        ["08", "mcp", "F03", "resources/read de URI inexistente devolve -32602"],
+        ["09", "mcp", "F04", "sala inexistente devolve isError com a mensagem exata"],
+        ["10", "mcp", "F03", "fora da janela devolve isError com a mensagem exata"],
+        ["11", "mcp", "F03", "duracao acima de 2h devolve isError com a mensagem exata"],
+        ["12", "mcp", "F03", "intervalo invertido devolve isError com a mensagem exata"],
+        ["13", "mcp", "F05", "conflito devolve input_required com inputRequests e requestState"],
+        ["14", "mcp", "F05", "a elicitation e form mode e oferece as alternativas na ordem certa"],
+        ["15", "mcp", "F05", "conflito sem a capability elicitation devolve -32021 e HTTP 400"],
+        ["16", "mcp", "F05", "retry com inputResponses e requestState conclui a reserva"],
+        ["17", "mcp", "F05", "requestState adulterado e rejeitado com -32602"],
+        ["18", "mcp", "F05", "argumentos adulterados no retry nao tomam efeito"],
+        ["19", "mcp", "F05", "recusa conclui sem reservar e sem isError"],
+        ["20", "mcp", "F05", "conflito sem alternativa possivel devolve isError com a mensagem exata"],
+        ["21", "a2a", "F07", "agent card responde 200 no well-known com JSON"],
+        ["22", "a2a", "F07", "o card declara a interface JSON-RPC com url e versao 1.0"],
+        ["23", "a2a", "F07", "o card declara a skill reservar-sala"],
+        ["24", "a2a", "F07", "SendMessage com sala livre conclui a Task"],
+        ["25", "a2a", "F07", "o artifact chama reserva e traz a versao da politica"],
+        ["26", "a2a", "F07", "GetTask devolve id, contextId e estado corrente"],
+        ["27", "a2a", "F08", "SendMessage com sala ocupada pausa a Task"],
+        ["28", "a2a", "F08", "a Task pausada lista as alternativas na ordem certa"],
+        ["29", "a2a", "F08", "escolha fora do enum mantem a Task pausada"],
+        ["30", "a2a", "F08", "a continuacao conclui a Task na sala escolhida"],
+        ["31", "a2a", "F07", "SendMessage em Task terminal e recusado"],
+        ["32", "a2a", "F08", "a recusa termina a Task em CANCELED"],
+        ["33", "a2a", "F08", "duas Tasks pausadas ao mesmo tempo concluem cada uma com a sua reserva"],
+        ["34", "a2a", "F08", "nenhuma resposta A2A carrega o requestState"],
+        ["35", "a2a", "F07", "sala inexistente termina a Task em FAILED com a mensagem da tool"],
+        ["36", "a2a", "F08", "o agente e deterministico: o mesmo pedido produz a mesma pausa"],
+      ];
+
+      function renderValidatorTable() {
+        const tbody = document.getElementById("valTableBody");
+        const search = document.getElementById("valSearch");
+        let activeFilter = "all";
+
+        const draw = () => {
+          const q = search.value.trim().toLowerCase();
+          const rows = VAL_CHECKS.filter(([num, grp, feat, desc]) => {
+            if (activeFilter !== "all" && grp !== activeFilter) return false;
+            if (!q) return true;
+            return `${num} ${grp} ${feat} ${desc}`.toLowerCase().includes(q);
+          });
+          tbody.innerHTML = rows.map(([num, grp, feat, desc]) => `
+            <tr>
+              <th>${num}</th>
+              <td data-label="Status"><span class="badge badge-ok">PASS</span></td>
+              <td data-label="Alvo"><span class="badge ${grp === "mcp" ? "badge-mcp" : "badge-a2a"}">${grp.toUpperCase()}</span></td>
+              <td data-label="Feature"><code>${feat}</code></td>
+              <td data-label="Verificação">${esc(desc)}</td>
+            </tr>
+          `).join("");
+        };
+
+        document.querySelectorAll("[data-val-filter]").forEach((b) => {
+          b.addEventListener("click", () => {
+            activeFilter = b.dataset.valFilter;
+            document.querySelectorAll("[data-val-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+            draw();
+          });
+        });
+        search.addEventListener("input", draw);
+        draw();
+      }
+
+      const STEPS_13 = [
+        { range: "Passos 1–4", title: "Clone limpo, subida, Agent Card e Validador 36/36", desc: "Clonar a main, sincronizar com uv sync --locked, subir MCP (:7301) e agente (:7300) do zero, conferir /.well-known/agent-card.json e rodar validador/validar.py → 36 passaram, 0 falharam (saída 0)." },
+        { range: "Passos 5–6", title: "Auditoria do stderr do MCP: descoberta, traceparent e IDs", desc: "Antes de reiniciar, conferir no stderr que tools/list e resources/read precedem o primeiro tools/call do agente, o trace-id persiste em todas as chamadas (inclusive retry sem header) e os IDs JSON-RPC são distintos." },
+        { range: "Passos 7–8", title: "Conflito via A2A e confirmação (↻ Reiniciar MCP antes)", desc: "Reiniciar o MCP para restaurar dados/reservas.json. Enviar SendMessage (sala-garagem 14h–15h, Marty) → pausa 'alternativas: sala-fusca, sala-mirante' → enviar escolha=sala-mirante → GetTask confirma TASK_STATE_COMPLETED e artifact reserva com politica: 2026-11-01." },
+        { range: "Passos 9–10", title: "Recusa e erro de negócio (↻ Reiniciar MCP antes)", desc: "Reiniciar o MCP. Repetir pausa e enviar escolha=recusar → TASK_STATE_CANCELED sem gravar. Em nova Task, pedir sala=sala-inexistente → TASK_STATE_FAILED com 'Sala inexistente: sala-inexistente' em status.message e history." },
+        { range: "Passo 11", title: "requestState adulterado direto no MCP", desc: "Obter requestState via exemplo 03, alterar 1 caractere e reenviar o retry → HTTP 400, JSON-RPC -32602 e nenhuma gravação na agenda." },
+        { range: "Passo 12", title: "Sobrevivência ao reinício isolado do MCP (F05 + F08 → F09)", desc: "Pausar o conflito (MCP direto ou via A2A), reiniciar SOMENTE o servidor MCP preservando REQUEST_STATE_SECRET e audience='central-de-salas', e retomar escolhendo sala-mirante antes de 900s → reserva gravada na nova instância." },
+        { range: "Passo 13", title: "Cliente sem capability de formulário", desc: "Direto em POST /mcp com clientCapabilities: {}, enviar conflito na Garagem → HTTP 400, JSON-RPC -32021 e data.requiredCapabilities == {'elicitation':{'form':{}}}." },
+      ];
+
+      function renderSteps13() {
+        const el = document.getElementById("steps13List");
+        el.innerHTML = STEPS_13.map((s, i) => `
+          <label class="step-check" data-step-card="${i}">
+            <input type="checkbox" data-step-cb="${i}">
+            <div>
+              <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;margin-block-end:0.2rem;">
+                <span class="badge badge-a2a">${esc(s.range)}</span>
+                <strong>${esc(s.title)}</strong>
+              </div>
+              <p style="margin:0;font-size:0.86rem;color:var(--ink-muted);">${esc(s.desc)}</p>
+            </div>
+          </label>
+        `).join("");
+
+        el.addEventListener("change", (e) => {
+          const cb = e.target.closest("[data-step-cb]");
+          if (!cb) return;
+          cb.closest(".step-check").classList.toggle("checked", cb.checked);
+        });
+      }
+
+      /* ============================================================
+         12. BOOTSTRAP ALL INTERACTIVE VIEWS
+         ============================================================ */
+      renderDag();
+      renderFeatures();
+      renderArchSvg();
+      renderSequence();
+      renderWireExplorer();
+      renderAdrs();
+      renderValidatorTable();
+      renderSteps13();
+    })();
+  </script>
+</body>
+</html>
